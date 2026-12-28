@@ -215,31 +215,41 @@ type fixTarget struct {
 	Installer catalog.Installer
 }
 
-// outdatedTargets, uygulamanın eski sürümünü çalıştıran makineleri ve her biri için uygun
-// yükleyiciyi döner. Makinede güncel bir kurulum da varsa eski kopya yok sayılır.
-func (s *Server) outdatedTargets(ctx context.Context, e *catalog.Entry, names, scope []string, auto bool) ([]fixTarget, error) {
+// newestInstances, uygulamanın her makinedeki en yeni kurulumunu makine adına göre sıralı döner.
+// Ad çakışan başka uygulamaların kurulumları yayımcı ve kimlikle ayıklanır.
+func (s *Server) newestInstances(ctx context.Context, e *catalog.Entry, names, scope []string) ([]store.AppInstance, error) {
 	list, err := s.store.AppInstances(ctx, e.Platform, names, scope)
 	if err != nil {
 		return nil, err
 	}
 	ix := s.catalog.index.Load()
-	newest := map[string]store.AppInstance{}
-	var order []string
+	var out []store.AppInstance
+	at := map[string]int{}
 	for _, a := range list {
-		if m := ix.Match(catalog.Installed{Platform: e.Platform, Name: a.Name, Version: a.Version, Identifier: a.Identifier, Source: a.Source}); m == nil || m.ID != e.ID {
+		if m := ix.Match(catalog.Installed{Platform: e.Platform, Name: a.Name, Version: a.Version, Publisher: a.Publisher,
+			Identifier: a.Identifier, Source: a.Source}); m == nil || m.ID != e.ID {
 			continue
 		}
-		cur, ok := newest[a.MachineID]
+		i, ok := at[a.MachineID]
 		if !ok {
-			order = append(order, a.MachineID)
-		}
-		if !ok || cve.CompareVersions(cve.NormalizeVersion(a.Version), cve.NormalizeVersion(cur.Version)) > 0 {
-			newest[a.MachineID] = a
+			at[a.MachineID] = len(out)
+			out = append(out, a)
+		} else if cve.CompareVersions(cve.NormalizeVersion(a.Version), cve.NormalizeVersion(out[i].Version)) > 0 {
+			out[i] = a
 		}
 	}
+	return out, nil
+}
+
+// outdatedTargets, uygulamanın eski sürümünü çalıştıran makineleri ve her biri için uygun
+// yükleyiciyi döner. Makinede güncel bir kurulum da varsa eski kopya yok sayılır.
+func (s *Server) outdatedTargets(ctx context.Context, e *catalog.Entry, names, scope []string, auto bool) ([]fixTarget, error) {
+	list, err := s.newestInstances(ctx, e, names, scope)
+	if err != nil {
+		return nil, err
+	}
 	var out []fixTarget
-	for _, id := range order {
-		a := newest[id]
+	for _, a := range list {
 		if !e.Outdated(a.Version) {
 			continue
 		}
@@ -251,14 +261,14 @@ func (s *Server) outdatedTargets(ctx context.Context, e *catalog.Entry, names, s
 		if !ok || (auto && !same && !crossFamily[e.ID]) {
 			continue
 		}
-		out = append(out, fixTarget{id, in})
+		out = append(out, fixTarget{a.MachineID, in})
 	}
 	return out, nil
 }
 
 // installTargets, seçilen makineler için uygun yükleyicileri döner (yeni kurulum).
 func (s *Server) installTargets(ctx context.Context, e *catalog.Entry, ids []string) ([]fixTarget, error) {
-	archs, err := s.store.MachineArchs(ctx, ids)
+	archs, err := s.store.MachineArchs(ctx, e.Platform, ids)
 	if err != nil {
 		return nil, err
 	}

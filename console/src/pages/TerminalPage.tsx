@@ -78,6 +78,7 @@ function LiveTerminal({ machineId, shell, onEnd }: { machineId: string; shell: S
     let base = "";
     let pending = "";
     let sending = false;
+    let ready = false;
 
     const finish = (text: string) => {
       if (stopped) return;
@@ -88,9 +89,10 @@ function LiveTerminal({ machineId, shell, onEnd }: { machineId: string; shell: S
       ended.current();
     };
 
+    // Kabuk açılana kadar yazılanlar bekletilir; erken giden tuşu ajan uygulayamaz.
     // Tuşlar tek istek uçuşta olacak biçimde sırayla gider; bu sırada yazılanlar birleştirilir.
     const flush = async () => {
-      if (sending || !base || stopped) return;
+      if (sending || !ready || stopped) return;
       sending = true;
       try {
         while (pending && !stopped) {
@@ -148,6 +150,7 @@ function LiveTerminal({ machineId, shell, onEnd }: { machineId: string; shell: S
           if (o.state !== state) {
             state = o.state;
             if (state === "open") {
+              ready = true;
               setPhase("open");
               void flush();
             }

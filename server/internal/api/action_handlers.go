@@ -372,16 +372,11 @@ func (s *Server) outdatedForEntry(r *http.Request, e *catalog.Entry, version str
 			names = append(names, g.Name)
 		}
 	}
-	list, err := s.store.AppInstances(r.Context(), e.Platform, names, scope)
+	list, err := s.newestInstances(r.Context(), e, names, scope)
 	if err != nil {
 		return nil, 0, err
 	}
-	seen := map[string]bool{}
 	for _, a := range list {
-		if seen[a.MachineID] {
-			continue
-		}
-		seen[a.MachineID] = true
 		if cve.CompareVersions(cve.NormalizeVersion(a.Version), cve.NormalizeVersion(version)) < 0 && e.Outdated(a.Version) {
 			out = append(out, store.AppInstall{MachineID: a.MachineID, Hostname: a.Hostname, Name: a.Name, Version: a.Version})
 		} else {

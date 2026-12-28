@@ -182,6 +182,7 @@ type AppInstance struct {
 	GOARCH     string
 	Name       string
 	Version    string
+	Publisher  string
 	Identifier string
 	Source     string
 	AppArch    string
@@ -195,7 +196,7 @@ func (s *Store) AppInstances(ctx context.Context, platform string, names []strin
 		sc = " AND " + c
 	}
 	rows, err := s.pool.Query(ctx, `
-		SELECT m.id::text, m.hostname, m.ad_ou, m.arch, a.name, a.version, a.identifier, a.source, a.arch
+		SELECT m.id::text, m.hostname, m.ad_ou, m.arch, a.name, a.version, a.publisher, a.identifier, a.source, a.arch
 		FROM installed_apps a JOIN machines m ON m.id = a.machine_id
 		WHERE m.status = 'active' AND m.os_platform = $1 AND a.name = ANY($2) AND a.source <> 'pkg'
 		  AND a.scope NOT LIKE 'user:%'`+sc+` ORDER BY lower(m.hostname)`, args...)
@@ -234,9 +235,9 @@ func (s *Store) AppRisks(ctx context.Context) (map[string]RefRisk, error) {
 	return out, nil
 }
 
-// MachineArchs, aktif makinelerin platform ve mimarisini döner.
-func (s *Store) MachineArchs(ctx context.Context, ids []string) (map[string]string, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id::text, arch FROM machines WHERE id = ANY($1::uuid[]) AND status = 'active'`, ids)
+// MachineArchs, verilen platformdaki aktif makinelerin mimarisini döner; diğerleri atlanır.
+func (s *Store) MachineArchs(ctx context.Context, platform string, ids []string) (map[string]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id::text, arch FROM machines WHERE id = ANY($1::uuid[]) AND status = 'active' AND os_platform = $2`, ids, platform)
 	if err != nil {
 		return nil, err
 	}

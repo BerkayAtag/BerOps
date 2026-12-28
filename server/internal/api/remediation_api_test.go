@@ -225,3 +225,46 @@ func TestCatalogDeploy(t *testing.T) {
 		t.Errorf("dağıtım = %v", d)
 	}
 }
+
+// Paket yalnızca kendi platformundaki makinelere gider; adı çakışan uygulamalar yayımcıyla ayrılır
+// ve makinedeki en yeni kurulum esas alınır.
+func TestCatalogTargetSelection(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.createUser("admin", "admin")
+	entry := func(id, publisher string) *catalog.Entry {
+		return &catalog.Entry{ID: id, Platform: "windows", Name: "Git", Publisher: publisher, Version: "2.0",
+			Installers: []catalog.Installer{{Arch: "x64", Type: catalog.TypeNSIS, URL: "/a.exe", SHA256: shaOf("a"), Machine: true}}}
+	}
+	git := entry("winget:Git.Git", "The Git Development Community")
+	e.useTestCatalog(git, entry("winget:Microsoft.Git", "Microsoft Corporation"))
+	secret := e.adminCreateKey(map[string]any{"name": "k"})
+	add := func(host string, versions ...string) string {
+		_, ag := e.enroll(secret, host)
+		rep := sampleReport(e.clock)
+		rep.Apps = nil
+		for i, v := range versions {
+			rep.Apps = append(rep.Apps, protocol.App{Name: "Git", Version: v, Publisher: git.Publisher, Source: "registry",
+				Arch: []string{"x86", "x64"}[i%2], Scope: "machine"})
+		}
+		rep.Hashes["apps"] = protocol.HashSection(rep.Apps)
+		expectStatus(t, e.postInventory(e.agentClient(ag.tlsCert(t)), rep, false), 204, "envanter")
+		return ag.id
+	}
+	old, both := add("PC-ESKI", "1.0"), add("PC-IKISI", "1.0", "2.0")
+	targets, err := e.srv.outdatedTargets(ctx, git, []string{"Git"}, nil, false)
+	if err != nil || len(targets) != 1 || targets[0].MachineID != old {
+		t.Errorf("eski kurulumlar = %+v, %v", targets, err)
+	}
+	// İki makine de Windows'tur: aynı mimarideki macOS paketi hiçbirine gitmemelidir.
+	mac := *git
+	mac.Platform = "darwin"
+	for _, c := range []struct {
+		entry *catalog.Entry
+		want  int
+	}{{git, 2}, {&mac, 0}} {
+		if targets, err := e.srv.installTargets(ctx, c.entry, []string{old, both}); err != nil || len(targets) != c.want {
+			t.Errorf("%s kurulum hedefleri = %+v, %v", c.entry.Platform, targets, err)
+		}
+	}
+}
