@@ -354,7 +354,11 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" artifacts/* --clobber
             gh release edit "$GITHUB_REF_NAME" --title "BerOps $VERSION" --notes-file notes.md --prerelease=$pre
-            [ "$pre" = true ] || gh release edit "$GITHUB_REF_NAME" --latest
+            # Eski bir sürümün yeniden derlenmesi indirme bağlantılarını geriye döndürmez.
+            latest=$(gh release list --exclude-drafts --exclude-pre-releases --limit 100 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]+(\.[0-9]+)*$' | sort -V | tail -1 || true)
+            if [ "$pre" = false ] && [ "$latest" = "$GITHUB_REF_NAME" ]; then
+              gh release edit "$GITHUB_REF_NAME" --latest
+            fi
           else
             gh release create "$GITHUB_REF_NAME" artifacts/* --title "BerOps $VERSION" --notes-file notes.md --prerelease=$pre
           fi
