@@ -97,6 +97,9 @@ type HeartbeatResponse struct {
 	// RemoteUntil doluysa konsolda açık bir uzaktan oturum vardır; ajan bu zamana kadar
 	// PathRemotePoll üzerinden uzun yoklama yapar.
 	RemoteUntil *time.Time `json:"remote_until,omitempty"`
+	// Wake true ise ajan heartbeat'ler arasında PathWake üzerinde bekler; böylece yeni iş veya
+	// uzaktan oturum bir sonraki heartbeat beklenmeden saniyeler içinde başlar.
+	Wake bool `json:"wake,omitempty"`
 	// UninstallProtection, kaldırma koruması ayarıdır. nil ise (eski sunucu) ajan elindekini
 	// korur; Enabled false ise ajan koruma dosyasını siler.
 	UninstallProtection *UninstallProtection `json:"uninstall_protection,omitempty"`

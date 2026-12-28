@@ -84,6 +84,7 @@ export interface ServerInfo {
   version: string;
   agent_url: string;
   ca_fingerprint: string;
+  hostnames: string[];
 }
 
 export interface MachineListItem extends Machine {
@@ -390,6 +391,8 @@ export interface Package {
   file_size: number;
   file_sha256: string;
   created_at: string;
+  catalog_id: string;
+  source_url: string;
 }
 
 export interface PackageDetail extends Package {
@@ -584,6 +587,7 @@ export interface RemoteFlags {
   services: boolean;
   registry_read: boolean;
   registry_write: boolean;
+  terminal: boolean;
 }
 
 export interface RemoteStatus {
@@ -666,4 +670,161 @@ export interface Group {
 export interface GroupsResponse {
   items: Group[];
   tags: { tag: string; machines: number }[];
+}
+
+/** POST yanıtını dosya olarak indirir (gövdesi JSON hata olabilir). */
+export async function apiDownload(path: string, body: unknown): Promise<void> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
+  let resp: Response;
+  try {
+    resp = await fetch(path, {
+      method: "POST",
+      headers,
+      credentials: "same-origin",
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "network", "network");
+  }
+  if (!resp.ok) {
+    const err = ((await resp.json().catch(() => null)) ?? {}) as { code?: string; message?: string };
+    throw new ApiError(resp.status, err.code ?? "unknown", err.message ?? resp.statusText);
+  }
+  const name = /filename="([^"]+)"/.exec(resp.headers.get("Content-Disposition") ?? "")?.[1] ?? "indirilen";
+  const url = URL.createObjectURL(await resp.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+// --- Aşama 12-13: canlı terminal, katalog ve otomatik iyileştirme ---
+
+export interface TerminalOutput {
+  offset: number;
+  data: string;
+  state: "connecting" | "open" | "closed";
+  exit_code: number;
+  error: string;
+}
+
+export interface TerminalSession {
+  id: string;
+  machine_id: string;
+  hostname: string;
+  username: string;
+  shell: string;
+  started_at: string;
+  ended_at: string | null;
+  exit_code: number | null;
+  error: string;
+  truncated: boolean;
+  size: number;
+}
+
+export interface PackageBuild {
+  id: string;
+  catalog_id: string;
+  version: string;
+  variant: string;
+  name: string;
+  platform: "windows" | "darwin";
+  status: "queued" | "running" | "ready" | "failed";
+  error: string;
+  package_id: string | null;
+  requested_by: string;
+  updated_at: string;
+  progress: number;
+}
+
+export interface CatalogItem {
+  id: string;
+  platform: "windows" | "darwin";
+  name: string;
+  publisher: string;
+  version: string;
+  description: string;
+  homepage: string;
+  license: string;
+  featured: boolean;
+  archs: string[];
+  verified: boolean;
+  dependencies: string[];
+  builds: PackageBuild[];
+}
+
+export interface DeployRequest {
+  id: string;
+  catalog_id: string;
+  name: string;
+  status: "waiting" | "done" | "failed";
+  error: string;
+  action_ids: string[];
+  username: string;
+  created_at: string;
+}
+
+export interface CatalogStatus {
+  enabled: boolean;
+  generated: string;
+  counts: { windows: number; darwin: number };
+  syncing: boolean;
+  last_sync_at: string | null;
+  last_error: string;
+  builds: PackageBuild[];
+  deploys: DeployRequest[];
+}
+
+export interface Need {
+  kind: "app" | "patch";
+  id: string;
+  name: string;
+  publisher: string;
+  platform: "windows" | "darwin";
+  latest: string;
+  kb: string;
+  severity: string;
+  machines: number;
+  cves: number;
+  max_risk: number;
+  kev: boolean;
+  versions: string[];
+  hold: string;
+  user_installs: number;
+  build: PackageBuild | null;
+}
+
+export interface PolicyRules {
+  mode: "auto" | "approval";
+  apps: boolean;
+  os_patches: boolean;
+  trigger: "vulnerable" | "outdated";
+  min_risk: number;
+  platforms: string[];
+  group_ids: string[];
+  exclude: string[];
+  respect_windows: boolean;
+  pilot_percent: number;
+  pilot_hours: number;
+  min_success_percent: number;
+}
+
+export interface Policy {
+  id: string;
+  name: string;
+  enabled: boolean;
+  rules: PolicyRules;
+  last_run_at: string | null;
+  last_result: string;
+  actions_30d: number;
+}
+
+/** Sunucunun kullanıcıya dönük hata iletisi varsa onu, yoksa çeviri anahtarını kullanır. */
+export function errorText(t: (k: string, o?: { defaultValue: string }) => string, err: unknown): string {
+  const direct = ["request.invalid", "conflict", "remote.failed", "remote.approval_required"];
+  if (err instanceof ApiError && (direct.includes(err.code) || err.code.startsWith("agent.installer")))
+    return err.message;
+  return t(errorKey(err), { defaultValue: t("errors.unknown") });
 }

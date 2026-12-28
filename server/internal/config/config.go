@@ -39,6 +39,22 @@ type Config struct {
 	Agent       AgentConfig   `yaml:"agent"`
 	Session     SessionConfig `yaml:"session"`
 	CVE         CVEConfig     `yaml:"cve"`
+	Catalog     CatalogConfig `yaml:"catalog"`
+}
+
+// DefaultCatalogURL, BerOps'un her gün yeniden üretilen hazır paket kataloğudur.
+const DefaultCatalogURL = "https://github.com/BerkayAtag/BerOps/releases/download/katalog/katalog.json.gz"
+
+// CatalogConfig, hazır paket kataloğunun ayarlarıdır.
+type CatalogConfig struct {
+	// Enabled false ise katalog eşitlenmez ve sunucu satıcılardan dosya indirmez; sunucuyla
+	// gelen katalog yalnızca eşleştirme ve listeleme için kullanılır.
+	Enabled bool `yaml:"enabled"`
+	// URL, katalog dosyasının adresidir; iç aynaya yönlendirilebilir.
+	URL          string   `yaml:"url"`
+	SyncInterval Duration `yaml:"sync_interval"`
+	// AllowPrivateHosts açıksa yükleyiciler iç ağ adreslerinden de indirilebilir (iç ayna).
+	AllowPrivateHosts bool `yaml:"allow_private_hosts"`
 }
 
 // CVEConfig, CVE kaynaklarının eşitleme ayarlarıdır.
@@ -74,6 +90,13 @@ type AgentConfig struct {
 	Hostnames        []string `yaml:"hostnames"`
 	HeartbeatSeconds int      `yaml:"heartbeat_seconds"`
 	CertValidity     Duration `yaml:"cert_validity"`
+	// WakeConnections, heartbeat'ler arasında açık tutulan uyandırma bağlantılarının üst
+	// sınırıdır. Sınır içindeki ajanlara iş ve uzaktan oturum saniyeler içinde ulaşır; geri
+	// kalanlar bir sonraki heartbeat'i bekler. 0 ise kapalıdır.
+	WakeConnections int `yaml:"wake_connections"`
+	// InstallerDir, konsoldan indirilen ajan paketlerinin (BerOps-Agent-x64.msi, BerOps-Agent.pkg)
+	// klasörüdür. Boşsa sunucu programının yanındaki agents klasörü ve GitHub yayını kullanılır.
+	InstallerDir string `yaml:"installer_dir"`
 }
 
 // SessionConfig, konsol oturum süreleridir.
@@ -96,6 +119,7 @@ func Default() Config {
 			Hostnames:        []string{"localhost", "127.0.0.1"},
 			HeartbeatSeconds: 60,
 			CertValidity:     Duration(365 * 24 * time.Hour),
+			WakeConnections:  5000,
 		},
 		Session: SessionConfig{
 			IdleTimeout:     Duration(30 * time.Minute),
@@ -106,6 +130,7 @@ func Default() Config {
 			SyncInterval: Duration(24 * time.Hour),
 			MSRCMonths:   12,
 		},
+		Catalog: CatalogConfig{Enabled: true, URL: DefaultCatalogURL, SyncInterval: Duration(12 * time.Hour)},
 	}
 }
 
@@ -147,6 +172,9 @@ func applyEnv(cfg *Config) {
 	if v := os.Getenv("BER_CONSOLE_STATIC_DIR"); v != "" {
 		cfg.Console.StaticDir = v
 	}
+	if v := os.Getenv("BER_AGENT_INSTALLER_DIR"); v != "" {
+		cfg.Agent.InstallerDir = v
+	}
 	if v := os.Getenv("BER_NVD_API_KEY"); v != "" {
 		cfg.CVE.NVDAPIKey = v
 	}
@@ -182,11 +210,20 @@ func (c Config) Validate() error {
 	if c.Agent.HeartbeatSeconds < 10 {
 		errs = append(errs, errors.New("agent.heartbeat_seconds en az 10 olmalı"))
 	}
+	if c.Agent.WakeConnections < 0 {
+		errs = append(errs, errors.New("agent.wake_connections negatif olamaz"))
+	}
 	if c.Session.IdleTimeout.D() <= 0 || c.Session.AbsoluteTimeout.D() < c.Session.IdleTimeout.D() {
 		errs = append(errs, errors.New("session süreleri geçersiz (absolute_timeout >= idle_timeout > 0)"))
 	}
 	if c.CVE.SyncInterval.D() < time.Hour {
 		errs = append(errs, errors.New("cve.sync_interval en az 1h olmalı"))
+	}
+	if c.Catalog.Enabled && !strings.HasPrefix(c.Catalog.URL, "https://") {
+		errs = append(errs, errors.New("catalog.url https:// ile başlamalı"))
+	}
+	if c.Catalog.SyncInterval.D() < time.Hour {
+		errs = append(errs, errors.New("catalog.sync_interval en az 1h olmalı"))
 	}
 	if c.CVE.MSRCMonths < 1 || c.CVE.MSRCMonths > 60 {
 		errs = append(errs, errors.New("cve.msrc_months 1-60 arasında olmalı"))

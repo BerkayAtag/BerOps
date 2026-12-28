@@ -7,6 +7,7 @@ import { useAuth } from "../auth/AuthProvider";
 interface RemoteSettings {
   enabled: boolean;
   session_minutes: number;
+  terminal_all: boolean;
 }
 
 export function RemoteSettingsPage() {
@@ -52,6 +53,19 @@ export function RemoteSettingsPage() {
               onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
             />
             {t("remoteSettings.enabled")}
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              className="checkbox"
+              checked={form.terminal_all}
+              disabled={!form.enabled}
+              onChange={(e) => setForm({ ...form, terminal_all: e.target.checked })}
+            />
+            <span>
+              {t("remoteSettings.terminalAll")}
+              <small className="muted block">{t("remoteSettings.terminalAllHint")}</small>
+            </span>
           </label>
           <label className="field-inline">
             {t("remoteSettings.session")}

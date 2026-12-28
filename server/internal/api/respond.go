@@ -36,6 +36,10 @@ const (
 	codeRemoteNoSession      = "remote.no_session"
 	codeRemoteTimeout        = "remote.timeout"
 	codeRemoteFailed         = "remote.failed"
+	codeRemoteApproval       = "remote.approval_required"
+	codeInstallerMissing     = "agent.installer_unavailable"
+	codeCatalogDisabled      = "catalog.disabled"
+	codeRemoteAgentOld       = "remote.agent_outdated"
 )
 
 const maxJSONBody = 1 << 20 // 1 MiB

@@ -387,6 +387,7 @@ func (s *Server) handleRequestScan(w http.ResponseWriter, r *http.Request, sess 
 		Action: "machine.scan_request", TargetType: "machine", Result: store.ResultSuccess, SourceIP: clientIP(r),
 		Params: map[string]any{"machine_ids": req.MachineIDs, "accepted": n},
 	})
+	s.wake.signal(req.MachineIDs...)
 	writeJSON(w, http.StatusOK, map[string]any{"accepted": n})
 }
 

@@ -18,20 +18,25 @@ type serverInfoResponse struct {
 	Version       string `json:"version"`
 	AgentURL      string `json:"agent_url"`
 	CAFingerprint string `json:"ca_fingerprint"`
+	// Hostnames, ajan sertifikasındaki adlardır; kurulum paketinde bunlardan biri seçilir.
+	Hostnames []string `json:"hostnames"`
 }
 
 // agentURL, ajanların bağlanacağı adrestir (ajan sertifikasındaki ilk ana makine adı).
-func (s *Server) agentURL() string {
+func (s *Server) agentURL() string { return s.agentURLFor(s.cfg.Agent.Hostnames[0]) }
+
+func (s *Server) agentURLFor(host string) string {
 	_, port, err := net.SplitHostPort(s.cfg.Agent.Listen)
 	if err != nil || port == "" {
 		port = "52311"
 	}
-	return "https://" + net.JoinHostPort(s.cfg.Agent.Hostnames[0], port)
+	return "https://" + net.JoinHostPort(host, port)
 }
 
 func (s *Server) handleServerInfo(w http.ResponseWriter, _ *http.Request, _ *store.Session) {
 	writeJSON(w, http.StatusOK, serverInfoResponse{
 		Version: version.Version, AgentURL: s.agentURL(), CAFingerprint: s.ca.Fingerprint(),
+		Hostnames: s.cfg.Agent.Hostnames,
 	})
 }
 

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
@@ -8,7 +8,7 @@ import { AuthProvider } from "../auth/AuthProvider";
 import { mockMatchMedia } from "../test/matchMedia";
 import { ThemeProvider } from "../theme/ThemeProvider";
 
-function renderAs(role: "admin" | "readonly", permissions: string[]) {
+function renderAs(role: "admin" | "readonly", permissions: string[], path = "/hesap") {
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string) => {
@@ -28,7 +28,7 @@ function renderAs(role: "admin" | "readonly", permissions: string[]) {
     }),
   );
   return render(
-    <MemoryRouter initialEntries={["/hesap"]}>
+    <MemoryRouter initialEntries={[path]}>
       <ThemeProvider>
         <AuthProvider>
           <App />
@@ -60,18 +60,31 @@ describe("menü", () => {
     expect(await screen.findByRole("heading", { name: "Oturum açın" })).toBeInTheDocument();
   });
 
-  it("yönetim sayfalarını yalnızca yetkili kullanıcıya gösterir", async () => {
-    renderAs("readonly", ["machines.read", "audit.read"]);
+  it("ana menüde yedi başlık gösterir", async () => {
+    renderAs("admin", ["machines.read", "audit.read", "users.manage"]);
     await screen.findByRole("heading", { name: "Hesabım" });
-    expect(screen.getByRole("link", { name: "Denetim Kaydı" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Kullanıcılar" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Active Directory" })).not.toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Ana menü" });
+    expect(within(nav).getAllByRole("link")).toHaveLength(7);
+  });
+
+  it("yönetim sayfalarını yalnızca yetkili kullanıcıya gösterir", async () => {
+    renderAs("readonly", ["machines.read", "audit.read"], "/ayarlar/ajan");
+    const nav = await screen.findByRole("navigation", { name: "Ayarlar" });
+    expect(within(nav).getByRole("link", { name: "Ajan ayarları" })).toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: "Kullanıcılar" })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: "Active Directory" })).not.toBeInTheDocument();
   });
 
   it("admin tüm yönetim sayfalarını görür", async () => {
-    renderAs("admin", ["machines.read", "audit.read", "users.manage", "ad.configure"]);
-    await screen.findByRole("heading", { name: "Hesabım" });
-    expect(screen.getByRole("link", { name: "Kullanıcılar" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Active Directory" })).toBeInTheDocument();
+    renderAs("admin", ["machines.read", "audit.read", "users.manage", "ad.configure"], "/ayarlar/ajan");
+    const nav = await screen.findByRole("navigation", { name: "Ayarlar" });
+    expect(within(nav).getByRole("link", { name: "Kullanıcılar" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Active Directory" })).toBeInTheDocument();
+  });
+
+  it("denetim kaydı Raporlar altında sekmedir", async () => {
+    renderAs("readonly", ["machines.read", "audit.read"], "/raporlar");
+    const tabs = await screen.findByRole("navigation", { name: "Raporlar" });
+    expect(within(tabs).getByRole("link", { name: "Denetim Kaydı" })).toBeInTheDocument();
   });
 });

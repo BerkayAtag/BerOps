@@ -754,6 +754,8 @@ svg {
 }
 
 .table-wrap {
+  /* Tablodaki görsel olarak gizli metinler konumlandırılmıştır; sayfayı değil tabloyu kaydırmalıdır. */
+  position: relative;
   overflow-x: auto;
 }
 
@@ -1888,4 +1890,219 @@ a.user-chip {
   width: auto;
   flex: 1 1 10rem;
   max-width: 16rem;
+}
+
+/* --- Aşama 12: sade menü, terminal, katalog --- */
+
+.sidebar a svg {
+  width: 19px;
+  height: 19px;
+}
+
+.sidebar a {
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.section-tabs {
+  display: flex;
+  gap: 4px;
+  margin: -8px 0 20px;
+  border-bottom: 1px solid var(--ber-border);
+  overflow-x: auto;
+}
+
+.section-tabs a {
+  padding: 10px 12px;
+  border-bottom: 3px solid transparent;
+  color: var(--ber-text-muted);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.section-tabs a:hover {
+  color: var(--ber-text);
+}
+
+.section-tabs a.active {
+  border-bottom-color: var(--ber-primary);
+  color: var(--ber-primary-text);
+}
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+
+.settings-nav {
+  display: grid;
+  gap: 18px;
+}
+
+.settings-nav p {
+  margin: 0 0 4px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ber-text-subtle);
+}
+
+.settings-nav a {
+  display: block;
+  padding: 7px 10px;
+  border-radius: var(--ber-radius-sm);
+  color: var(--ber-text-muted);
+  font-size: 0.92rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.settings-nav a:hover {
+  background: var(--ber-surface-sunken);
+  color: var(--ber-text);
+}
+
+.settings-nav a.active {
+  background: var(--ber-primary-soft);
+  color: var(--ber-primary-text);
+  font-weight: 600;
+}
+
+.disclosure > summary {
+  padding: 14px 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.disclosure:not(.card) > summary {
+  padding: 4px 0;
+}
+
+.disclosure:not(.card) > div {
+  margin-top: 12px;
+}
+
+.terminal-page {
+  max-width: none;
+}
+
+.terminal-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.terminal-host {
+  height: max(320px, calc(100vh - 330px));
+  padding: 10px 0 10px 12px;
+  border-radius: var(--ber-radius);
+  background: var(--ber-terminal-bg);
+  overflow: hidden;
+}
+
+.catalog-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.catalog-list > li {
+  padding: 14px 20px;
+  border-top: 1px solid var(--ber-border);
+}
+
+.catalog-list > li > .stack {
+  margin: 16px 0 6px;
+}
+
+.catalog-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.catalog-row p {
+  margin: 0;
+}
+
+.catalog-row .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.catalog-row .report-actions {
+  flex-shrink: 0;
+}
+
+@media (max-width: 900px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .settings-nav {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+  }
+
+  .settings-nav > div {
+    display: flex;
+  }
+
+  .settings-nav p {
+    display: none;
+  }
+
+  .settings-nav a {
+    white-space: nowrap;
+  }
+}
+
+.table td.version-cell {
+  min-width: 190px;
+  white-space: normal;
+}
+
+.table td.note-cell {
+  min-width: 150px;
+  max-width: 220px;
+  white-space: normal;
+}
+
+/* İşlem düğmesi, tablo yatay kaydığında da görünür kalır. */
+.table td.action-cell {
+  position: sticky;
+  right: 0;
+  background: var(--ber-surface);
+  text-align: right;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .catalog-row {
+    flex-wrap: wrap;
+  }
+
+  .list-rows li:has(> .report-actions) {
+    flex-wrap: wrap;
+  }
+
+  .list-rows li:has(> .report-actions) .grow {
+    flex: 1 1 60%;
+  }
+
+  .list-rows li:has(> .report-actions) .two-line > * {
+    white-space: normal;
+  }
 }

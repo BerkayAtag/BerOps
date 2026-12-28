@@ -11,12 +11,14 @@ BerOps'de her API uç noktası **sunucu tarafında** granüler bir izinle korunu
 | `reports.read` | Gösterge paneli, güvenlik açıkları | ✅ | ✅ | ✅ |
 | `reports.export` | PDF/Excel/CSV rapor indirme | ✅ | ✅ | ✅ |
 | `packages.read` | Paket kütüphanesini görme | ✅ | ✅ | ✅ |
-| `packages.upload` / `packages.delete` | Paket yükleme ve silme | ✅ | — | — |
+| `packages.upload` / `packages.delete` | Paket yükleme, katalogdan hazırlama ve silme | ✅ | — | — |
 | `actions.deploy_package` | Kütüphanedeki paketi gönderme | ✅ | ✅ | — |
 | `actions.run_command` | Serbest CMD/PowerShell/sh komutu | ✅ | — | — |
 | `actions.approve` | Dört göz onayı (kendi aksiyonu hariç) | ✅ | — | — |
 | `actions.deploy_patch` | İşletim sistemi yaması dağıtımı ve bildirimli yeniden başlatma | ✅ | — | — |
-| `remote.*` | Uzaktan performans, servis, kayıt defteri (Aşama 6) | ✅ | — | — |
+| `remote.*` | Uzaktan performans, servis, kayıt defteri | ✅ | — | — |
+| `remote.terminal` | Canlı cmd/PowerShell/zsh oturumu (SYSTEM/root) ve oturum kayıtları | ✅ | — | — |
+| `remediation.manage` | Otomatik iyileştirme politikaları | ✅ | — | — |
 | `settings.read` | Ayarları görme (bakım pencereleri dahil; bildirim ayarları hariç) | ✅ | ✅ | ✅ |
 | `settings.write` | Ajan, CVE, bakım penceresi ve bildirim ayarları; relay iptali | ✅ | — | — |
 | `transfer.limits.manage` | Hız sınırı ve komut onayı ayarı | ✅ | — | — |

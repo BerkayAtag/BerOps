@@ -64,8 +64,6 @@ Tüm hatalar aynı gövdeyi kullanır:
 
 Her uç noktanın gerektirdiği izin OpenAPI tanımında `x-ber-permission` alanında yazılıdır. Rol–izin tablosu ve OU kapsamı: [roller-ve-yetkiler.md](roller-ve-yetkiler.md).
 
-API anahtarlarıyla erişim (dış sistemler için) Aşama 5'te eklenecek.
-
 ## Ajan API'si
 
 Ajan API'si yalnızca BerOps ajanları ve relay'ler içindir. Kayıt akışı ve güvenlik modeli için [mimari.md](mimari.md#32-ajan-kaydı-enrollment) dosyasına bakın.

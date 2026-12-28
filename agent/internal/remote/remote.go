@@ -1,5 +1,5 @@
 // Package remote, konsoldan açılan uzaktan yönetim oturumlarını yürütür: performans
-// bilgisi, servis listesi ve kontrolü, Windows kayıt defteri. Her istek imzalı olmalı ve
+// bilgisi, servis listesi ve kontrolü, Windows kayıt defteri ve canlı terminal. Her istek imzalı olmalı ve
 // makinede ilgili özellik açık olmalıdır; aksi halde ajan isteği reddeder.
 package remote
 
@@ -20,6 +20,7 @@ import (
 type Client interface {
 	RemotePoll(ctx context.Context) (*protocol.SignedJob, error)
 	RemoteResult(ctx context.Context, id string, r protocol.RemoteResult) error
+	TerminalOutput(ctx context.Context, session string, chunk protocol.TerminalChunk) error
 }
 
 // Handler, bir işlemi yürütür (testlerde değiştirilebilir).
@@ -33,6 +34,11 @@ type Session struct {
 	Key       func() ed25519.PublicKey
 	Handle    Handler
 
+	terms terminals
+	// seen, yürütülen isteklerin kimlikleridir; imzalı bir istek süresi dolmadan ikinci kez
+	// gelirse (tekrar oynatma) yürütülmez. Yalnızca loop goroutine'i kullanır.
+	seen map[string]time.Time
+
 	mu      sync.Mutex
 	flags   protocol.RemoteFlags
 	until   time.Time
@@ -42,7 +48,7 @@ type Session struct {
 
 // New, varsayılan işleyicilerle oturum yöneticisi üretir.
 func New(c Client, log *slog.Logger, machineID string, key func() ed25519.PublicKey) *Session {
-	return &Session{Client: c, Log: log, MachineID: machineID, Key: key, Handle: Dispatch, now: time.Now}
+	return &Session{Client: c, Log: log, MachineID: machineID, Key: key, Handle: Dispatch, now: time.Now, seen: map[string]time.Time{}}
 }
 
 // Apply, heartbeat yanıtındaki bayrakları ve oturum süresini uygular; oturum varsa uzun
@@ -53,6 +59,9 @@ func (s *Session) Apply(ctx context.Context, resp *protocol.HeartbeatResponse) {
 	s.flags = protocol.RemoteFlags{}
 	if resp.Remote != nil {
 		s.flags = *resp.Remote
+	}
+	if !s.flags.Terminal {
+		s.terms.closeAll() // yönetici özelliği kapattı: açık kabuklar hemen biter
 	}
 	if resp.RemoteUntil == nil || !s.flags.Any() || !resp.RemoteUntil.After(s.now()) {
 		return
@@ -82,6 +91,8 @@ func (s *Session) active() (bool, protocol.RemoteFlags) {
 
 func (s *Session) loop(ctx context.Context) {
 	s.Log.Info("uzaktan yönetim oturumu başladı")
+	// Oturum biterse (süre doldu, özellik kapatıldı, ajan duruyor) açık kabuklar sonlandırılır.
+	defer s.terms.closeAll()
 	failures := 0
 	for {
 		ok, _ := s.active()
@@ -110,21 +121,57 @@ func (s *Session) loop(ctx context.Context) {
 		if sj == nil {
 			continue // istek yok (uzun yoklama zaman aşımı)
 		}
-		go s.serve(ctx, *sj)
+		req, err := sj.VerifyRemote(s.Key(), s.MachineID, s.now())
+		if err != nil {
+			// İmzası doğrulanamayan isteğin kimliğine güvenilemez; yanıt verilmez.
+			s.Log.Error("uzaktan istek reddedildi", "hata", err)
+			continue
+		}
+		if s.replayed(req) {
+			s.Log.Error("uzaktan istek reddedildi", "hata", "istek daha önce yürütüldü", "istek", req.ID)
+			continue
+		}
+		if req.Op == protocol.RemoteTerminalInput || req.Op == protocol.RemoteTerminalResize {
+			// Tuş vuruşları geliş sırasıyla ve yanıt beklemeden uygulanır.
+			if _, flags := s.active(); flags.Allows(req.Op) {
+				if _, err := s.terminalOp(ctx, req.Op, req.Params); err != nil {
+					s.Log.Debug("terminal girdisi uygulanamadı", "hata", err)
+				}
+			}
+			continue
+		}
+		go s.serve(ctx, req)
 	}
 }
 
-func (s *Session) serve(ctx context.Context, sj protocol.SignedJob) {
-	req, err := sj.VerifyRemote(s.Key(), s.MachineID, s.now())
-	if err != nil {
-		// İmzası doğrulanamayan isteğin kimliğine güvenilemez; yanıt verilmez.
-		s.Log.Error("uzaktan istek reddedildi", "hata", err)
-		return
+// replayed, isteği görülmüş olarak işaretler; daha önce görüldüyse true döner.
+func (s *Session) replayed(req *protocol.RemoteRequest) bool {
+	now := s.now()
+	for id, exp := range s.seen {
+		if exp.Before(now) {
+			delete(s.seen, id)
+		}
 	}
+	if _, ok := s.seen[req.ID]; ok {
+		return true
+	}
+	s.seen[req.ID] = req.ExpiresAt.Add(time.Minute)
+	return false
+}
+
+func (s *Session) serve(ctx context.Context, req *protocol.RemoteRequest) {
 	_, flags := s.active()
 	res := protocol.RemoteResult{OK: true}
 	if !flags.Allows(req.Op) {
 		res = protocol.RemoteResult{Error: "bu özellik makinede kapalı"}
+	} else if req.Op == protocol.RemoteTerminalOpen || req.Op == protocol.RemoteTerminalClose {
+		// Kabuk oturum boyunca yaşar; istek zaman aşımına değil ajanın bağlamına bağlıdır.
+		data, err := s.terminalOp(ctx, req.Op, req.Params)
+		if err != nil {
+			res = protocol.RemoteResult{Error: err.Error()}
+		} else if res.Data, err = json.Marshal(data); err != nil {
+			res = protocol.RemoteResult{Error: err.Error()}
+		}
 	} else {
 		cctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 		data, err := s.Handle(cctx, req.Op, req.Params)

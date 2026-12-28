@@ -62,6 +62,9 @@ type Runner struct {
 	OnResponse func(*protocol.HeartbeatResponse)
 	// InventoryHashes, heartbeat'e eklenecek envanter özetlerini döner (isteğe bağlı).
 	InventoryHashes func() map[string]string
+	// Wake, sunucu ajanı uyandırana kadar bekler (isteğe bağlı). Yalnızca son heartbeat
+	// yanıtı izin verdiyse kullanılır.
+	Wake func(ctx context.Context) (bool, error)
 
 	rnd   func() float64
 	sleep func(ctx context.Context, d time.Duration) bool
@@ -105,6 +108,7 @@ func (r *Runner) Run(ctx context.Context) {
 			return
 		}
 		var wait time.Duration
+		wake := err == nil && resp.Wake && r.Wake != nil
 		if err != nil {
 			failures++
 			wait = Jitter(Backoff(failures, r.Interval, MaxBackoff), 0.2, r.rnd)
@@ -129,10 +133,43 @@ func (r *Runner) Run(ctx context.Context) {
 			wait = Jitter(r.Interval, jitterFraction, r.rnd)
 			r.Log.Debug("heartbeat gönderildi", "durum", resp.Status, "sonraki", wait.Round(time.Second))
 		}
+		if wake {
+			if !r.waitOrWake(ctx, wait) {
+				return
+			}
+			continue
+		}
 		if !r.sleep(ctx, wait) {
 			return
 		}
 	}
+}
+
+// minWakeGap, uyandırma yanıtları arasındaki en kısa süredir; hatalı bir sunucu veya vekil
+// ajanı sürekli heartbeat döngüsüne sokamaz.
+const minWakeGap = time.Second
+
+// waitOrWake, süre dolana veya sunucu ajanı uyandırana kadar bekler. Bekleme bağlantısı
+// kurulamazsa kalan süre normal uyunur. Bağlam iptal edildiyse false döner.
+func (r *Runner) waitOrWake(ctx context.Context, d time.Duration) bool {
+	wctx, cancel := context.WithTimeout(ctx, d)
+	defer cancel()
+	for wctx.Err() == nil {
+		started := time.Now()
+		woken, err := r.Wake(wctx)
+		if err != nil && wctx.Err() == nil {
+			r.Log.Debug("uyandırma beklemesi kurulamadı", "hata", err)
+			<-wctx.Done()
+			break
+		}
+		if gap := minWakeGap - time.Since(started); gap > 0 && !sleepCtx(wctx, gap) {
+			break
+		}
+		if woken {
+			return true
+		}
+	}
+	return ctx.Err() == nil
 }
 
 func appendError(list []string, e string) []string {

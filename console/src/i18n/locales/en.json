@@ -70,7 +70,15 @@
       "disabled": "This feature is disabled on the machine.",
       "no_session": "Open a remote session first.",
       "timeout": "The agent did not respond; it may be offline or not connected yet.",
-      "failed": "The operation failed on the agent."
+      "failed": "The operation failed on the agent.",
+      "approval_required": "Four-eyes approval for commands is on; the live terminal is unavailable.",
+      "agent_outdated": "The agent on this machine does not support the live terminal. Update the agent first."
+    },
+    "catalog": {
+      "disabled": "The ready package catalog is turned off in the server configuration."
+    },
+    "agent": {
+      "installer_unavailable": "The agent package could not be prepared."
     }
   },
   "roles": {
@@ -84,8 +92,8 @@
     "machines": "Machines",
     "patches": "Patches",
     "vulnerabilities": "Vulnerabilities",
-    "packages": "Package Library",
-    "actions": "Actions",
+    "packages": "My library",
+    "actions": "Jobs",
     "reports": "Reports",
     "audit": "Audit Log",
     "settings": "Settings",
@@ -99,11 +107,30 @@
     "settingsWindows": "Maintenance windows",
     "settingsRelays": "Relays",
     "settingsNotify": "Notifications",
-    "agentDownload": "Download agent",
+    "agentDownload": "Install agent",
     "settingsApiKeys": "API keys",
-    "groups": "Groups"
+    "groups": "Groups",
+    "machinesAll": "All machines",
+    "remediation": "Remediation",
+    "catalog": "Ready packages",
+    "section": {
+      "dashboard": "Overview",
+      "machines": "Machines",
+      "security": "Security",
+      "software": "Software",
+      "actions": "Jobs",
+      "reports": "Reports",
+      "settings": "Settings"
+    },
+    "settingsGroup": {
+      "agents": "Agents",
+      "deploy": "Deployment",
+      "access": "Access",
+      "system": "System"
+    }
   },
   "home": {
+    "remediate": "Fix vulnerabilities",
     "title": "Dashboard",
     "welcome": "Welcome, {{name}}",
     "readonlyNotice": "You are signed in with read-only access. You can view every screen but cannot make changes.",
@@ -544,7 +571,7 @@
     "installedVersion": "Installed version"
   },
   "actions": {
-    "title": "Actions",
+    "title": "Jobs",
     "subtitle": "Package deployments and command runs. Every action is signed and written to the audit log.",
     "new": "New action",
     "empty": "No actions yet.",
@@ -643,7 +670,8 @@
       "retryDelay": "Minutes between attempts",
       "retryHint": "A failed target is retried up to this many times at the given interval (0 = off).",
       "updateAgentHint": "Upload BerOps-Agent-x64.msi (Windows) or BerOps-Agent.pkg (macOS) from the GitHub release to the package library and select it here. The agent installs the package itself and restarts; the new version reports the result.",
-      "noAgentPackage": "No agent package in the library; upload BerOps-Agent-x64.msi or BerOps-Agent.pkg first."
+      "noAgentPackage": "No agent package in the library; upload BerOps-Agent-x64.msi or BerOps-Agent.pkg first.",
+      "bundledAgent": "{{platform}}: use this version's agent"
     },
     "releaseNext": "Start next stage",
     "releaseConfirm": "Open the next rollout stage now?",
@@ -841,7 +869,8 @@
       "performance": "Performance (CPU, memory, disk, processes)",
       "services": "Services (list and start/stop)",
       "registry_read": "Registry read",
-      "registry_write": "Registry write"
+      "registry_write": "Registry write",
+      "terminal": "Live terminal (cmd, PowerShell, zsh)"
     },
     "connect": "Open remote session",
     "connecting": "Waiting for the agent… (up to one heartbeat interval)",
@@ -920,11 +949,13 @@
   },
   "remoteSettings": {
     "title": "Remote management",
-    "subtitle": "Remote performance, service and registry access to machines. When disabled, per-machine settings are ignored.",
+    "subtitle": "Remote terminal, performance, service and registry access to machines. While off, per-machine settings are ignored.",
     "enabled": "Enable remote management",
     "session": "Session length (minutes)",
     "sessionHint": "A session opened from the console closes automatically after this time; agents poll the server only during a session.",
-    "perMachine": "Features are enabled per machine on the \"Remote management\" tab of the machine detail page."
+    "perMachine": "Features are enabled per machine on the \"Remote management\" tab of the machine detail page.",
+    "terminalAll": "Allow the live terminal on all machines",
+    "terminalAllHint": "No need to turn it on machine by machine. Only the Administrator role can connect, and the output of every session is recorded."
   },
   "relays": {
     "title": "Relays",
@@ -1067,8 +1098,8 @@
     }
   },
   "agentDownload": {
-    "title": "Download agent",
-    "subtitle": "Download the installers and generate install commands with the server address and registration key embedded.",
+    "title": "Install agent",
+    "subtitle": "Download the file and run it on the machine. There is nothing else to enter.",
     "packages": "Installers",
     "packagesHint": "Packages are published on GitHub Releases: an MSI (x64) for Windows and a .pkg for macOS supporting Intel and Apple Silicon.",
     "windows": "Windows agent (MSI)",
@@ -1101,7 +1132,26 @@
       "maxUses": "Maximum uses",
       "hours": "Validity (hours)",
       "approval": "Require administrator approval for enrolment"
-    }
+    },
+    "oneFile": "One-file install",
+    "oneFileHint": "The file you download already contains the server address and the registration key. You can use the same file on as many machines as you like.",
+    "get": {
+      "windows": "Download for Windows (MSI)",
+      "darwin": "Download for macOS (PKG)"
+    },
+    "preparing": "Preparing…",
+    "next": {
+      "windows": "Double-click the file on the machine and approve the administrator prompt. The machine appears in the list within a minute or two:",
+      "darwin": "Open the file on the machine and finish the installation. The machine appears in the list within a minute or two:"
+    },
+    "localhost": "The server's agent address is {{host}}. Other computers cannot reach it; put the server's DNS name first in agent.hostnames in the server configuration.",
+    "options": "Options and mass deployment",
+    "host": "Name agents connect to",
+    "days": "File validity (days)",
+    "silentWindows": "Silent install: Windows",
+    "silentMac": "Silent install: macOS",
+    "massHint": "You can push the same file without parameters through GPO, SCCM, Intune or MDM. It contains a registration key, so do not put it in a public place.",
+    "keysAdvanced": "Registration keys and install with parameters"
   },
   "patches": {
     "title": "Patches",
@@ -1237,5 +1287,145 @@
     "confirmDisable": "Turn off uninstall protection? Agents can then be uninstalled without a code.",
     "saved": "Uninstall protection saved; agents receive it with their next heartbeat.",
     "disabled": "Uninstall protection turned off."
+  },
+  "terminal": {
+    "open": "Terminal",
+    "title": "Terminal",
+    "shell": "Shell",
+    "connect": "Connect",
+    "reconnect": "Reconnect",
+    "disconnect": "Disconnect",
+    "intro": "Pick a shell and connect. The session stays open and output arrives as it happens; Ctrl+C, arrow keys and commands that ask questions all work. Session output is recorded for audit.",
+    "exited": "The shell closed (exit code {{code}}).",
+    "phase": {
+      "connecting": "Connecting",
+      "open": "Connected",
+      "closed": "Closed"
+    },
+    "phaseHint": {
+      "connecting": "The agent usually connects within seconds; without a wake connection it can take up to a minute.",
+      "open": "This session runs with the highest privileges on the machine.",
+      "closed": "The session ended."
+    },
+    "offTitle": "The live terminal is off",
+    "offMachine": "Terminal access has not been turned on for this machine yet.",
+    "offGlobal": "Remote management is off for the whole server. Turning it on opens the terminal on this machine only; other machines are not affected.",
+    "enableMachine": "Turn on for this machine",
+    "enableBoth": "Turn on remote management and the terminal here",
+    "askAdmin": "Ask an administrator to turn on the terminal for this machine.",
+    "history": "Previous sessions ({{count}})",
+    "download": "Download record",
+    "col": {
+      "started": "Started",
+      "user": "User",
+      "shell": "Shell",
+      "transcript": "Session record"
+    }
+  },
+  "catalog": {
+    "title": "Ready packages",
+    "subtitle": "{{windows}} Windows and {{macos}} macOS apps. The server downloads the file from its publisher, verifies it and deploys it.",
+    "search": "Search apps (e.g. Chrome, Adobe, 7-Zip)",
+    "empty": "No app matches your search.",
+    "sync": "Refresh catalog",
+    "syncStarted": "Refreshing the catalog.",
+    "syncError": "The catalog could not be refreshed, using the last good version: {{error}}",
+    "disabled": "The catalog is turned off in the server configuration (catalog.enabled). You can browse it but not prepare packages.",
+    "prepare": "Prepare",
+    "prepareHint": "Downloads the package into the library without sending it to any machine",
+    "install": "Install",
+    "deploy": "Prepare and send",
+    "target": "Target",
+    "removeTarget": "Remove {{name}}",
+    "scope": {
+      "machines": "Machines and groups I pick",
+      "outdated": "All machines with an older version",
+      "all": "All machines"
+    },
+    "confirmAll": "Install {{name}} on every suitable machine?",
+    "queued": "{{name}}: will be sent to {{count}} machines once the package is ready.",
+    "activity": "In progress",
+    "viewAction": "Open job",
+    "appleVerified": "no published checksum; Apple approval is verified at install",
+    "build": {
+      "queued": "Queued",
+      "running": "Preparing",
+      "ready": "Ready",
+      "failed": "Failed"
+    },
+    "deployState": {
+      "waiting": "Preparing package",
+      "done": "Sent",
+      "failed": "Not sent"
+    },
+    "source": "Source: winget-pkgs and Homebrew, list dated {{time}}.",
+    "uploadOwn": "You can upload a package that is not listed."
+  },
+  "remediation": {
+    "title": "Remediation",
+    "subtitle": "Outdated apps and missing updates are watched continuously. Active policies prepare the package and deploy it on their own.",
+    "run": "Check now",
+    "runStarted": "Check started; results will refresh shortly.",
+    "policies": "Policies",
+    "newPolicy": "New policy",
+    "editPolicy": "Edit policy",
+    "noPolicies": "No policies yet.",
+    "on": "On",
+    "off": "Off",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "edit": "Edit",
+    "delete": "Delete",
+    "confirmEnable": "Turn on \"{{name}}\"? The policy can send matching updates to machines without asking you.",
+    "confirmDelete": "Delete \"{{name}}\"?",
+    "pilot": "{{percent}}% pilot first, the rest after {{hours}} hours",
+    "mode": {
+      "auto": "Send automatically",
+      "approval": "Wait for my approval"
+    },
+    "trigger": {
+      "vulnerable": "Only those that fix a known vulnerability",
+      "outdated": "All updates"
+    },
+    "field": {
+      "name": "Name",
+      "mode": "Mode",
+      "trigger": "Scope",
+      "minRisk": "Lowest risk score",
+      "pilotPercent": "Pilot percentage (0: no pilot)",
+      "pilotHours": "Pilot duration (hours)",
+      "apps": "Apps",
+      "osPatches": "Operating system updates",
+      "groups": "Only these groups",
+      "groupsHint": "All machines if none is selected.",
+      "exclude": "Exceptions",
+      "excludeHint": "One catalog or update ID per line, e.g. winget:Google.Chrome",
+      "enabled": "Policy is on"
+    },
+    "needs": "To do",
+    "needsCount": "{{vulnerable}} fix vulnerabilities, {{total}} in total",
+    "search": "Search app or KB",
+    "onlyVulnerable": "Only vulnerability fixes",
+    "empty": "All apps and updates look current.",
+    "emptyVulnerable": "No pending update fixes a known vulnerability.",
+    "col": {
+      "what": "App / update",
+      "version": "Version",
+      "risk": "Risk",
+      "machines": "Machines",
+      "status": "Status"
+    },
+    "fix": "Fix",
+    "sent": "Sent",
+    "confirmFix": "Send {{name}} to {{count}} machines? Maintenance windows are respected.",
+    "viaPatches": "Send from Patches",
+    "more": "Show {{count}} more",
+    "userInstalls": "+{{count}} per-user installs",
+    "userInstallsHint": "Installed in the user's own profile; it cannot be updated centrally.",
+    "hold": {
+      "uninstall_previous": "Replaces the old version by removing it; send it manually.",
+      "installer_type": "Installed with a different installer type; send it manually.",
+      "macos_system": "macOS system updates need the user's approval."
+    }
   }
 }

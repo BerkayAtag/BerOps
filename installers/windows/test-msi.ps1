@@ -9,7 +9,10 @@ param(
   [Parameter(Mandatory)] [string] $AgentMsi,
   [Parameter(Mandatory)] [string] $AgentUpdateMsi,
   [Parameter(Mandatory)] [string] $ServerMsi,
-  [Parameter(Mandatory)] [string] $DatabaseUrl
+  [Parameter(Mandatory)] [string] $DatabaseUrl,
+  # Gerçek kaynaklarla denenir: katalogdan uygulama kurma ve Microsoft Update Kataloğu'ndan
+  # güncelleme hazırlama. Satıcı sunucularına bağlı olduğundan ayrı iş akışında çalışır.
+  [switch] $Live
 )
 $ErrorActionPreference = 'Stop'
 
@@ -106,6 +109,7 @@ $acl = Get-Acl "$env:ProgramData\BerOps\Agent"
 $sids = @($acl.Access | ForEach-Object { $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value })
 Assert $acl.AreAccessRulesProtected 'Ajan veri dizini ProgramData izinlerini devralmıyor'
 Assert (-not ($sids | Where-Object { $_ -notin @('S-1-5-18', 'S-1-5-32-544') })) "Ajan veri dizininde yalnızca SYSTEM ve Administrators var ($($sids -join ', '))"
+Assert (-not (Select-String -Path "$env:ProgramData\BerOps\Agent\logs\agent.log" -SimpleMatch -Pattern 'panik' -Quiet)) 'Ajan günlüğünde panik yok'
 
 $meta = @{ name = 'BerOps Agent'; version = 'ci-guncelleme'; platform = 'windows'; installer = 'msi' } | ConvertTo-Json
 $pkg = Invoke-RestMethod -Uri "$base/api/v1/packages" -Method Post -WebSession $web -SkipCertificateCheck -Headers $headers `
@@ -140,6 +144,87 @@ Assert ($p.ExitCode -ne 0) 'Yanlış kodla kaldırma reddedildi'
 Invoke-Msi @('/x', $AgentUpdateMsi, '/qn', '/l*v', 'agent-uninstall.log', "UNINSTALLCODE=$code")
 Assert ($null -eq (Get-Arp 'BerOps Agent')) 'Doğru kodla ajan kaldırıldı'
 Assert (-not (Select-String -Path agent-uninstall.log -SimpleMatch -Pattern $code -Quiet)) 'Kaldırma günlüğünde kod yok'
+
+# --- Konsoldan indirilen MSI parametresiz kurulur ve kendiliğinden kaydolur ---
+Api PUT '/api/v1/settings/agent-protection' @{ enabled = $false } | Out-Null
+$before = @((Api GET '/api/v1/machines').items | ForEach-Object { $_.id })
+$downloaded = Join-Path (Get-Location) 'indirilen\BerOps-Agent-x64.msi'
+New-Item -ItemType Directory -Force -Path (Split-Path $downloaded) | Out-Null
+Invoke-WebRequest -Uri "$base/api/v1/agent-installers" -Method Post -WebSession $web -SkipCertificateCheck -Headers $headers `
+  -ContentType 'application/json' -Body (@{ platform = 'windows' } | ConvertTo-Json) -OutFile $downloaded
+Assert ((Get-Item $downloaded).Length -eq (Get-Item $AgentMsi).Length) 'İndirilen MSI genel MSI ile aynı boyutta'
+Invoke-Msi @('/i', $downloaded, '/qn', '/l*v', 'agent-downloaded.log')
+Assert (-not (Select-String -Path agent-downloaded.log -Pattern 'BEROPS1:[A-Za-z0-9]' -Quiet)) 'Kurulum günlüğünde gömülü bağlantı bilgisi yok'
+$script:fresh = $null
+Wait-Until {
+  $script:fresh = (Api GET '/api/v1/machines').items | Where-Object { $_.id -notin $before -and $_.status -eq 'active' -and $_.agent_version } | Select-Object -First 1
+  $null -ne $script:fresh
+} 120 'parametresiz kurulan ajan kaydolmadı'
+Write-Host "✓ Konsoldan indirilen MSI parametresiz kuruldu ve kaydoldu: $($script:fresh.hostname)"
+$mid = $script:fresh.id
+# Aynı dosya ikinci kez kurulunca kayıt korunur.
+Invoke-Msi @('/i', $downloaded, '/qn')
+Start-Sleep -Seconds 15
+Assert (@((Api GET '/api/v1/machines').items | Where-Object { $_.id -notin $before }).Count -eq 1) 'Yeniden kurulum ikinci bir makine kaydı oluşturmadı'
+
+# --- Canlı terminal: cmd ve PowerShell oturumu açık kalır, çıktı anında gelir ---
+Api PUT '/api/v1/settings/remote' @{ enabled = $true; session_minutes = 10; terminal_all = $true } | Out-Null
+function Test-Terminal([string] $shell, [string[]] $keys, [string] $expect) {
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  $script:term = $null
+  Wait-Until { $script:term = Api POST "/api/v1/machines/$mid/terminal" @{ shell = $shell; cols = 120; rows = 30 }; $true } 60 "$shell terminali açılmadı"
+  $script:text = ''; $script:off = 0; $script:state = ''
+  function Read-Term { $o = Api GET "/api/v1/machines/$mid/terminal/$($script:term.id)/output?after=$($script:off)&state=$($script:state)"
+    if ($o.data) { $script:text += [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($o.data)) }
+    $script:off = $o.offset; $script:state = $o.state; $script:exit = $o.exit_code }
+  Wait-Until { Read-Term; $script:state -eq 'open' -and $script:text -match '>' } 90 "$shell istemi gelmedi"
+  Write-Host "$shell istemi $([int]$sw.Elapsed.TotalSeconds) sn'de geldi"
+  foreach ($k in $keys) {
+    Api POST "/api/v1/machines/$mid/terminal/$($script:term.id)/input" @{ data = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($k)) } | Out-Null
+  }
+  Wait-Until { Read-Term; $script:text -match $expect } 60 "$shell çıktısı gelmedi: $($script:text)"
+  Api POST "/api/v1/machines/$mid/terminal/$($script:term.id)/input" @{ data = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("exit 5`r")) } | Out-Null
+  Wait-Until { Read-Term; $script:state -eq 'closed' } 60 "$shell kapanmadı"
+  Assert ($script:exit -eq 5) "$shell terminali çalıştı ve çıkış kodunu bildirdi"
+}
+Test-Terminal 'cmd' @("set X=berops`r", "echo sonuc-%X%-tamam & whoami`r") 'sonuc-berops-tamam[\s\S]*nt authority'
+Test-Terminal 'powershell' @("`$X = 'berops'`r", "`"sonuc-`$X-tamam`"`r") 'sonuc-berops-tamam'
+
+if ($Live) {
+  function Wait-Deploy([string] $id) {
+    $script:dep = $null
+    Wait-Until { $script:dep = (Api GET '/api/v1/catalog/status').deploys | Where-Object { $_.id -eq $id }; $script:dep.status -ne 'waiting' } 900 'katalog dağıtımı sonuçlanmadı'
+    Assert ($script:dep.status -eq 'done' -and -not $script:dep.error) "Paket sunucuda hazırlandı: $($script:dep.name) $($script:dep.error)"
+    $aid = @($script:dep.action_ids)[0]
+    $script:target = $null
+    Wait-Until { $script:target = (Api GET "/api/v1/actions/$aid").targets[0]; $script:target.status -in @('succeeded', 'failed') -or ($script:target.status -eq 'pending' -and $script:target.attempts -ge 1) } 1200 'dağıtım bitmedi'
+    Write-Host $script:target.stdout $script:target.stderr $script:target.error
+    $script:target
+  }
+  foreach ($app in @(@{ id = 'winget:Notepad++.Notepad++'; arp = 'Notepad*' }, @{ id = 'winget:VideoLAN.VLC'; arp = 'VLC*' })) {
+    $d = Api POST '/api/v1/catalog/deploy' @{ id = $app.id; machine_ids = @($mid) }
+    $r = Wait-Deploy $d.id
+    Assert ($r.status -eq 'succeeded') "$($app.id) katalogdan kuruldu (çıkış kodu $($r.exit_code))"
+    $found = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.DisplayName -like $app.arp }
+    Assert ($null -ne $found) "$($app.id) Programlar ve Özellikler'de: $($found.DisplayName)"
+  }
+  # Windows güncellemesi: makinede gerçekten eksik olan bir güncelleme sunucuda hazırlanıp gönderilir.
+  Api POST '/api/v1/machines/scan' @{ machine_ids = @($mid) } | Out-Null
+  $script:patches = @()
+  try { Wait-Until { $script:patches = @((Api GET '/api/v1/patches?platform=windows').items); $script:patches.Count -gt 0 } 240 '' }
+  catch { Write-Host 'Makinede eksik güncelleme yok; kurulum TestLiveMSUpdate ile denenir.' }
+  $script:patches | ForEach-Object { Write-Host "eksik: $($_.kb) $($_.title) [$($_.classification)]" }
+  $kbs = $script:patches | Where-Object { $_.kb -match '890830|2267602' -or $_.classification -in @('Security Updates', 'Definition Updates', 'Update Rollups') } | Select-Object -First 1
+  if ($kbs) {
+    $d = Api POST '/api/v1/catalog/deploy' @{ id = "msu:$($kbs.update_id)"; machine_ids = @($mid) }
+    $r = Wait-Deploy $d.id
+    Write-Host "Güncelleme sonucu: $($r.status) $($r.exit_code)"
+    Assert ($r.status -ne 'pending' -or $r.attempts -ge 1) 'Güncelleme makinede çalıştırıldı'
+    Assert ($r.exit_code -ne 90) 'Microsoft imzası reddedilmedi'
+  }
+}
+Invoke-Msi @('/x', $downloaded, '/qn')
+Assert ($null -eq (Get-Arp 'BerOps Agent')) 'Konsoldan indirilen ajan kaldırıldı'
 
 Invoke-Msi @('/x', $ServerMsi, '/qn')
 Assert ($null -eq (Get-Arp 'BerOps Server')) 'Sunucu kaldırıldı'

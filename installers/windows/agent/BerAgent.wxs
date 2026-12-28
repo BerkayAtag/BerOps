@@ -2,7 +2,13 @@
 <!--
   BerOps Agent — Windows MSI (WiX Toolset v5).
 
-  Sessiz kurulum:
+  Konsoldan indirilen dosya (Makineler → Ajan kur) sunucu adresini ve kayıt anahtarını içinde
+  taşır; çift tıklayarak veya parametresiz kurulur:
+    msiexec /i BerOps-Agent-x64.msi /qn
+  Sunucu, BEROPSCONFIG özelliğindeki sabit uzunluklu yer tutucuyu indirme anında doldurur
+  (shared/bundle, server/internal/agentpkg). Uzunluk değiştirilmemelidir.
+
+  Genel sürüm dosyasıyla  Sessiz kurulum:
     msiexec /i BerOps-Agent.msi /qn SERVER=https://ber.ornek.local:52311 REGKEY=berreg_... CAHASH=sha256:...
 
   REGKEY verilmezse servis kurulur ve yapılandırma bekler (sonradan: berops-agent configure ...).
@@ -38,6 +44,8 @@
     <Property Id="SERVER" Secure="yes" />
     <Property Id="REGKEY" Secure="yes" Hidden="yes" />
     <Property Id="CAHASH" Secure="yes" />
+    <!-- Konsolun indirme anında doldurduğu bağlantı bilgisi (yer tutucu 1024 karakterdir). -->
+    <Property Id="BEROPSCONFIG" Value="$(BundlePlaceholder)" Secure="yes" Hidden="yes" />
     <Property Id="UNINSTALLCODE" Secure="yes" Hidden="yes" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
@@ -81,6 +89,14 @@
     <CustomAction Id="ConfigureAgent" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec"
                   Execute="deferred" Return="check" Impersonate="no" HideTarget="yes" />
 
+    <!-- Parametre verilmediyse pakete gömülü bilgi kullanılır; genel sürüm dosyasında bir şey yapmaz. -->
+    <SetProperty Id="ConfigureFromPackage"
+                 Value="&quot;[INSTALLFOLDER]berops-agent.exe&quot; configure -bundle &quot;[BEROPSCONFIG]&quot;"
+                 Before="ConfigureFromPackage" Sequence="execute"
+                 Condition="NOT REGKEY AND NOT REMOVE" />
+    <CustomAction Id="ConfigureFromPackage" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec"
+                  Execute="deferred" Return="check" Impersonate="no" HideTarget="yes" />
+
     <!-- Kaldırma koruması: kurulu ajan kodu doğrular; yanlışsa kaldırma geri alınır (yükseltmede çalışmaz). -->
     <SetProperty Id="CheckUninstallCode"
                  Value="&quot;[INSTALLFOLDER]berops-agent.exe&quot; uninstall-check -code &quot;[UNINSTALLCODE]&quot;"
@@ -100,6 +116,7 @@
     <InstallExecuteSequence>
       <Custom Action="CheckUninstallCode" After="InstallInitialize" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="ConfigureAgent" Before="StartServices" Condition="REGKEY AND SERVER AND NOT REMOVE" />
+      <Custom Action="ConfigureFromPackage" Before="StartServices" Condition="NOT REGKEY AND NOT REMOVE" />
       <Custom Action="CleanupAgentData" After="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
   </Package>

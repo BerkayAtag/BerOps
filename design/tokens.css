@@ -43,6 +43,10 @@
   --ber-info: #1d5bb8;
   --ber-info-soft: #e5edfa;
 
+  /* Uçbirim: iki temada da koyu */
+  --ber-terminal-bg: #14161b;
+  --ber-terminal-text: #e6e8ec;
+
   /* Biçim */
   --ber-radius-sm: 6px;
   --ber-radius: 10px;

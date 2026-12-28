@@ -39,6 +39,18 @@ Uzaktan yönetim varsayılan olarak kapalıdır:
 - İstekler imzalıdır ve 40 saniye geçerlidir.
 - Durum değiştiren işlemler, sonucu beklenmeden önce denetim kaydına yazılır. Kayıt defteri değişikliklerinde önceki değer de kaydedilir.
 
+- **Canlı terminal** SYSTEM/root yetkisi verir ve yalnızca Yönetici rolündeki `remote.terminal` izniyle açılır. Oturum ve tuşlar imzalı isteklerle taşınır; ekran çıktısı 180 gün saklanır. Dört göz onayı açıkken terminal kapalıdır.
+
+## Hazır paketler
+
+- Kurulum tanımları herkese açık depolardan (winget-pkgs, Homebrew Cask) üretilir; bu depolara ve BerOps deposunun `katalog` yayınına güvenilir. Kataloğu değiştirebilen biri kurulacak dosyayı da belirleyebilir. Kendi aynanızı kullanmak için `catalog.url` değerini değiştirin, tamamen kapatmak için `catalog.enabled: false` yapın.
+- Dosyalar yalnızca HTTPS ile, katalogdaki SHA-256 özeti doğrulanarak alınır. Sunucu, iç ağ adreslerine yönlendiren kayıtlara bağlanmaz (SSRF koruması). macOS paketleri makinede Gatekeeper, Windows güncellemeleri Microsoft Authenticode denetiminden geçer.
+- Otomatik iyileştirme kapalı gelir; açma ve değiştirme `remediation.manage` ister. Her dağıtım imzalı ve denetim kaydına yazılan normal bir aksiyondur.
+
+## Konsoldan indirilen ajan paketi
+
+Dosya kayıt anahtarı içerir ve ele geçiren kişi sahte bir makine kaydedebilir. Süre, kullanım sınırı veya yönetici onayı ekleyin; dosyayı herkese açık paylaşmayın. Her indirme denetim kaydına yazılır, anahtar iptal edilebilir. Gömülü değer MSI günlüğüne yazılmaz. Bağlantı bilgisinin eklenmesi varsa kod imzasını geçersiz kılar.
+
 ## Denetim kaydı
 
 Giriş, yetki reddi, ayar değişikliği, aksiyon, onay, uzaktan işlem ve dışa aktarma gibi olaylar `audit_log` tablosuna yazılır. Tablo veritabanı tetikleyicileriyle değiştirilemez ve silinemez.

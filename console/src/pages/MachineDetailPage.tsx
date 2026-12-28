@@ -131,6 +131,14 @@ export function MachineDetailPage() {
           </div>
         </div>
         <div className="report-actions">
+          {m.status === "active" && can("remote.terminal") && (
+            <Link className="btn btn-primary" to={`/makineler/${m.id}/terminal`}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 5h16v14H4zM8 10l3 2-3 2M13 15h3" />
+              </svg>
+              {t("terminal.open")}
+            </Link>
+          )}
           {m.status === "active" && can("actions.deploy_package") && (
             <Link className="btn btn-ghost" to={`/aksiyonlar/yeni?kind=deploy_package&machines=${m.id}`}>
               {t("machine.deploy")}
@@ -153,7 +161,7 @@ export function MachineDetailPage() {
           )}
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-ghost"
             disabled={!canScan || scan_requested_at !== null}
             title={canScan ? undefined : t("common.noPermission")}
             onClick={() => void rescan()}

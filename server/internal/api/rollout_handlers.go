@@ -165,6 +165,7 @@ func (s *Server) RunRollouts(ctx context.Context) {
 			s.log.Warn("aşama açılamadı", "aksiyon", c.ID, "hata", err)
 			continue
 		}
+		s.wakeAction(ctx, c.ID)
 		s.log.Info("kademeli dağıtımda aşama açıldı", "aksiyon", c.ID, "aşama", c.NextStage+1)
 		s.audit(ctx, store.AuditEntry{ActorType: store.ActorSystem, ActorName: "kademeli dağıtım", Action: "action.stage_release",
 			TargetType: "action", TargetID: c.ID, Result: store.ResultSuccess,
@@ -192,6 +193,7 @@ func (s *Server) handleReleaseNextStage(w http.ResponseWriter, r *http.Request, 
 	s.audit(r.Context(), store.AuditEntry{ActorType: store.ActorUser, ActorID: sess.User.ID, ActorName: sess.User.Username,
 		Action: "action.stage_release", TargetType: "action", TargetID: a.ID, Result: store.ResultSuccess, SourceIP: clientIP(r),
 		Params: map[string]any{"stage": a.ReleasedStages + 1, "manual": true}})
+	s.wakeAction(r.Context(), a.ID)
 	a, _ = s.store.GetAction(r.Context(), a.ID)
 	writeJSON(w, http.StatusOK, a)
 }

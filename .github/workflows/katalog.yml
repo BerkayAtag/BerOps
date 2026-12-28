@@ -1,0 +1,60 @@
+name: Hazır paket kataloğu
+
+# winget-pkgs ve Homebrew cask depolarından hazır paket kataloğunu üretir ve sabit adresli
+# "katalog" yayınına yükler. Sunucular bu adresi düzenli olarak kontrol eder.
+on:
+  schedule:
+    - cron: "17 3,15 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "server/internal/catalog/**"
+      - "server/cmd/berops-katalog/**"
+      - ".github/workflows/katalog.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: katalog-${{ github.ref }}
+
+jobs:
+  uret:
+    name: Üret
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: winget-pkgs
+        run: git clone --quiet --depth 1 --no-checkout https://github.com/microsoft/winget-pkgs "$RUNNER_TEMP/winget-pkgs"
+      - name: Katalog
+        run: |
+          go run ./server/cmd/berops-katalog -winget "$RUNNER_TEMP/winget-pkgs" \
+            -casks https://formulae.brew.sh/api/cask.json -min-windows 7000 -min-macos 2500 -o katalog.json.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: katalog
+          path: katalog.json.gz
+
+  yayimla:
+    name: Yayımla
+    needs: uret
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: katalog
+      - name: Yayına yükle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view katalog >/dev/null 2>&1 || gh release create katalog --latest=false --target "$GITHUB_SHA" \
+            --title "Hazır paket kataloğu" \
+            --notes "Günde iki kez otomatik yenilenir; BerOps sunucuları buradan okur. Ürün sürümü değildir."
+          gh release upload katalog katalog.json.gz --clobber

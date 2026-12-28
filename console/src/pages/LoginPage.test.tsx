@@ -105,7 +105,7 @@ describe("giriş ekranı", () => {
     await userEvent.type(screen.getByLabelText("Parola"), "dogru-parola");
     await userEvent.click(screen.getByRole("button", { name: "Oturum aç" }));
 
-    expect(await screen.findByRole("heading", { name: "Gösterge Paneli" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Genel bakış" })).toBeInTheDocument();
     expect(screen.getByText("Hoş geldiniz, Ayşe Yılmaz")).toBeInTheDocument();
     expect(await screen.findByText("sha256:ab")).toBeInTheDocument();
 

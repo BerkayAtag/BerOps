@@ -44,6 +44,10 @@ func (f *fakeClient) RemoteResult(_ context.Context, id string, r protocol.Remot
 	return nil
 }
 
+func (f *fakeClient) TerminalOutput(context.Context, string, protocol.TerminalChunk) error {
+	return nil
+}
+
 func TestSessionVerifiesAndHonorsFlags(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	_, other, _ := ed25519.GenerateKey(rand.Reader)

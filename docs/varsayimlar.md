@@ -199,3 +199,27 @@ Spesifikasyonda belirsiz kalan noktalar için yapılan varsayımlar burada tutul
 | 11.8 | Windows veri dizini | Ajan servisi her açılışta `%ProgramData%\BerOps\Agent` dizinine mirası kapalı, yalnızca SYSTEM ve Administrators'ın tam yetkili olduğu izin listesi uygular; içerideki girişlerin sahibi Administrators yapılır ve izinleri dizinden miras alınır. Bunun yapılamadığı ve sahibi SYSTEM/Administrators olmayan girişler ile bağlantılar (symlink/junction) silinir. Yalnızca varsayılan veri dizininde ve servis olarak çalışırken uygulanır. | `paths.Secure` |
 | 11.9 | Sunucu sertifikaları | İç CA'dan üretilen ajan (52311) ve konsol (8443) sertifikaları 90 gün geçerlidir ve ömrünün son üçte birine girince (kalan süre 30 günden az) ilk TLS el sıkışmasında sunucu yeniden başlatılmadan yenilenir. Ajanlar CA parmak izini sabitlediği için yenileme ajanlara görünmez. Yapılandırmayla verilen konsol sertifikası (`tls_cert_file`) yenilenmez; dosya değişince servis yeniden başlatılmalıdır. | `pki.ServerCertSource` |
 | 11.10 | Bakım penceresi ve yaz saati | Pencere başlangıcı seçilen saat diliminin duvar saatine göre kurulur (ör. 03:00 her gün 03:00'tür). Yaz saatine geçişte atlanan saatte başlayan pencere bir sonraki geçerli saatte başlar; süre gerçek dakika olarak sayılır. | `MaintenanceWindow.Contains` |
+
+## Aşama 12 — Canlı terminal ve tek dosyayla kurulum
+
+| # | Konu | Varsayım / Karar | Etkilenen yer |
+|---|---|---|---|
+| 12.1 | Taşıma | WebSocket yerine sıra numaralı POST ve uzun yoklama kullanılır; kurum vekil sunucuları ve relay ek ayar istemez. | `terminal_handlers.go` |
+| 12.2 | Dört göz onayı | Komut onayı açıkken terminal kapalıdır; aksi hâlde onay atlanabilirdi. | `handleOpenTerminal` |
+| 12.3 | Oturum kaydı | Ekran çıktısı (en çok 4 MB) 180 gün saklanır. Tuşlar ayrıca kaydedilmez; yankılanmayan parolalar kayda girmez. | `terminal_sessions` |
+| 12.4 | Eski Windows | ConPTY yoksa (1809 öncesi) satır düzenlemeli boru kabuğu açılır. | `pipeshell_windows.go` |
+| 12.5 | Uyandırma | Aynı anda en çok 5000 ajan uyandırma bağlantısında bekler; fazlası heartbeat ile çalışır. Büyük dağıtımlarda uyandırma saniyede 200 ajanla sınırlıdır. | `wake.go` |
+| 12.6 | Paket kişiselleştirme | MSI'da sabit uzunlukta yer tutucu yerinde değiştirilir, PKG'nin sonuna ek yazılır; ikisi de yeniden derleme gerektirmez. Varsa kod imzası geçersiz olur. | `agentpkg` |
+| 12.7 | Paketin kaynağı | Ajan paketleri sunucu kurulumuyla gelir; bulunamazsa aynı sürümün GitHub yayınından SHA-256 doğrulanarak alınır. | `baseInstaller` |
+
+## Aşama 13 — Hazır paketler ve otomatik iyileştirme
+
+| # | Konu | Varsayım / Karar | Etkilenen yer |
+|---|---|---|---|
+| 13.1 | Katalog kaynağı | Paketleri tek tek yazmak yerine winget-pkgs ve Homebrew Cask tanımları dönüştürülür. İstemcide winget/Homebrew gerekmez. | `catalog/build` |
+| 13.2 | Varsayılan durum | Hazır politika kapalı gelir. Yönetici açmadan otomatik kurulum yapılmaz. | migration 000013 |
+| 13.3 | Eşleştirme | Belirsiz eşleşme eşleşme sayılmaz; yanlış uygulamayı kurmaktansa atlamak yeğlenir. | `Index.Match` |
+| 13.4 | Yineleme | Aynı paket bir makinede iki aksiyonda başarısız olursa otomatik gönderim durur. Pilot 10'dan az hedefte uygulanmaz. | `remediation.go` |
+| 13.5 | macOS sistem güncellemesi | Apple Silicon'da kullanıcı kimliği istediği için otomatik gönderilmez. | `holdMacOS` |
+| 13.6 | Windows güncellemesi | Dosya Microsoft Update Kataloğu'ndan sunucuya indirilir; bulunamazsa makine Windows Update kullanır. | `msupdate.go` |
+| 13.7 | Menü | 21 sayfa 7 ana başlıkta toplandı; adresler değişmedi, eski yer imleri çalışır. | `navigation.ts` |

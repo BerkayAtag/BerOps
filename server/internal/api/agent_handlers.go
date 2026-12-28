@@ -176,6 +176,7 @@ func (s *Server) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req, maxAgentBody) {
 		return
 	}
+	s.wake.drain(m.ID) // bu heartbeat, bekleyen uyandırmayı zaten karşılar
 	// Platform kayıttan sonra değişemez; heartbeat'teki değer yok sayılır.
 	req.Host.OSPlatform = m.OSPlatform
 	if err := validHost(req.Host); err != nil {
@@ -215,6 +216,7 @@ func (s *Server) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.heartbeatRemote(r, m, &resp)
+	resp.Wake = m.Status == protocol.StatusActive && s.wake.allowed(m.ID, resp.Remote != nil)
 	if m.Status == protocol.StatusActive {
 		if jobs, err := s.machineJobs(r.Context(), m); err == nil {
 			resp.PendingJobs = len(jobs)

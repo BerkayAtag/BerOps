@@ -14,6 +14,12 @@ const (
 	PathRemotePoll = "/agent/v1/remote/poll"
 	// PathRemoteResultFmt, isteğin sonucunu gönderme yoludur (POST).
 	PathRemoteResultFmt = "/agent/v1/remote/%s/result"
+	// PathTerminalOutputFmt, canlı terminal çıktısını gönderme yoludur (POST, TerminalChunk).
+	PathTerminalOutputFmt = "/agent/v1/remote/terminal/%s/output"
+	// PathWake, sunucunun ajanı uyandırabildiği bekleme uç noktasıdır (GET, uzun yoklama):
+	// 200 "hemen heartbeat gönder", 204 "değişiklik yok, yeniden bekle" demektir. Ajan yalnızca
+	// heartbeat yanıtında Wake true ise bekler.
+	PathWake = "/agent/v1/wake"
 )
 
 // Uzaktan işlemler.
@@ -24,7 +30,14 @@ const (
 	RemoteRegistryList    = "registry.list"
 	RemoteRegistrySet     = "registry.set"
 	RemoteRegistryDelete  = "registry.delete"
+	RemoteTerminalOpen    = "terminal.open"
+	RemoteTerminalInput   = "terminal.input"
+	RemoteTerminalResize  = "terminal.resize"
+	RemoteTerminalClose   = "terminal.close"
 )
+
+// CapabilityTerminal, ajanın canlı terminali desteklediğini bildirir.
+const CapabilityTerminal = "terminal"
 
 // RemoteFlags, makinede açık olan uzaktan yönetim özellikleridir. Varsayılan hepsi kapalıdır;
 // ajan bu bayraklara göre isteği kendisi de reddeder.
@@ -33,6 +46,7 @@ type RemoteFlags struct {
 	Services      bool `json:"services"`
 	RegistryRead  bool `json:"registry_read"`
 	RegistryWrite bool `json:"registry_write"`
+	Terminal      bool `json:"terminal"`
 }
 
 // Allows, işlemin bayraklarla izinli olup olmadığını döner.
@@ -46,13 +60,15 @@ func (f RemoteFlags) Allows(op string) bool {
 		return f.RegistryRead || f.RegistryWrite
 	case RemoteRegistrySet, RemoteRegistryDelete:
 		return f.RegistryWrite
+	case RemoteTerminalOpen, RemoteTerminalInput, RemoteTerminalResize, RemoteTerminalClose:
+		return f.Terminal
 	}
 	return false
 }
 
 // Any, en az bir özelliğin açık olup olmadığını döner.
 func (f RemoteFlags) Any() bool {
-	return f.Performance || f.Services || f.RegistryRead || f.RegistryWrite
+	return f.Performance || f.Services || f.RegistryRead || f.RegistryWrite || f.Terminal
 }
 
 // RemoteRequest, ajana gönderilen uzaktan işlem isteğidir; işler gibi imzalanır.
@@ -180,4 +196,50 @@ type RegistryDeleteParams struct {
 // RegistryChange, yazma/silme sonucudur; geri alma için önceki değeri taşır.
 type RegistryChange struct {
 	Previous *RegistryValue `json:"previous,omitempty"`
+}
+
+// Canlı terminal sınırları.
+const (
+	// MaxTerminalInput, tek girdi isteğinin üst sınırıdır (yapıştırma dahil).
+	MaxTerminalInput = 64 << 10
+	// MaxTerminalChunk, tek çıktı parçasının üst sınırıdır.
+	MaxTerminalChunk = 64 << 10
+	MaxTerminalCols  = 500
+	MaxTerminalRows  = 200
+)
+
+// TerminalOpenParams, etkileşimli kabuk açma isteğidir.
+type TerminalOpenParams struct {
+	Session string `json:"session"`
+	Shell   string `json:"shell"`
+	Cols    int    `json:"cols"`
+	Rows    int    `json:"rows"`
+}
+
+// TerminalInputParams, kabuğa yazılan tuş vuruşlarıdır.
+type TerminalInputParams struct {
+	Session string `json:"session"`
+	Data    []byte `json:"data"`
+}
+
+// TerminalResizeParams, pencere boyutu değişikliğidir.
+type TerminalResizeParams struct {
+	Session string `json:"session"`
+	Cols    int    `json:"cols"`
+	Rows    int    `json:"rows"`
+}
+
+// TerminalCloseParams, oturumu kapatma isteğidir.
+type TerminalCloseParams struct {
+	Session string `json:"session"`
+}
+
+// TerminalChunk, ajanın gönderdiği çıktı parçasıdır. Seq 1'den başlar ve kesintisiz artar;
+// yeniden gönderilen parça sunucuda bir kez işlenir. Closed true ise kabuk bitmiştir.
+type TerminalChunk struct {
+	Seq      int64  `json:"seq"`
+	Data     []byte `json:"data,omitempty"`
+	Closed   bool   `json:"closed,omitempty"`
+	ExitCode int    `json:"exit_code,omitempty"`
+	Error    string `json:"error,omitempty"`
 }

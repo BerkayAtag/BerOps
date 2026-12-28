@@ -15,57 +15,12 @@ import {
 import { useApi } from "../api/useApi";
 import { useAuth } from "../auth/AuthProvider";
 import { PlatformIcon } from "../components/Badges";
+import { MachinePicker, type Target } from "../components/MachinePicker";
 import { ROLLOUT_PRESETS, type RolloutPreset } from "../rollout";
 
 type Kind = "deploy_package" | "run_command" | "update_agent";
 
 const KINDS: Kind[] = ["deploy_package", "run_command", "update_agent"];
-type Target = { id: string; hostname: string; os_platform: "windows" | "darwin" };
-
-function MachinePicker({ selected, onAdd }: { selected: Target[]; onAdd: (m: Target) => void }) {
-  const { t } = useTranslation();
-  const [q, setQ] = useState("");
-  const [debounced, setDebounced] = useState("");
-  useEffect(() => {
-    const h = window.setTimeout(() => setDebounced(q.trim()), 250);
-    return () => window.clearTimeout(h);
-  }, [q]);
-  const [res] = useApi<Page<MachineListItem>>(
-    debounced
-      ? `/api/v1/machines?${new URLSearchParams({ q: debounced, status: "active", page_size: "20" })}`
-      : null,
-  );
-  const items =
-    debounced && res.status === "ok"
-      ? res.data.items.filter((m) => !selected.some((s) => s.id === m.id))
-      : [];
-  return (
-    <div>
-      <input
-        className="input input-sm"
-        type="search"
-        placeholder={t("actions.wizard.searchMachines")}
-        aria-label={t("actions.wizard.searchMachines")}
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-      />
-      {items.length > 0 && (
-        <ul className="picker-results">
-          {items.map((m) => (
-            <li key={m.id}>
-              <button type="button" onClick={() => onAdd(m)}>
-                <PlatformIcon platform={m.os_platform} />
-                <span className="strong">{m.hostname}</span>
-                <span className="muted small">{m.os_name}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 export function NewActionPage() {
   const { t } = useTranslation();
   const { can } = useAuth();
@@ -106,7 +61,7 @@ export function NewActionPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [packages] = useApi<{ items: Package[] }>("/api/v1/packages");
+  const [packages, reloadPackages] = useApi<{ items: Package[] }>("/api/v1/packages");
   const [settings] = useApi<TransferSettings>("/api/v1/settings/transfer");
   const preset = params.get("machines");
   const [presetList] = useApi<Page<MachineListItem>>(
@@ -137,6 +92,24 @@ export function NewActionPage() {
       : kind === "update_agent"
         ? packages.data.items.filter((p) => p.installer === (p.platform === "windows" ? "msi" : "pkg"))
         : packages.data.items;
+
+  // Bu sunucu sürümünün ajan paketi, dosya yüklemeden kütüphaneye eklenir ve seçilir.
+  async function pickBundledAgent(platform: "windows" | "darwin") {
+    setBusy(true);
+    setError(null);
+    try {
+      const p = await api<Package>("/api/v1/agent-installers/library", {
+        method: "POST",
+        body: { platform },
+      });
+      reloadPackages();
+      setPackageId(p.id);
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : t("errors.unknown"));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -233,9 +206,21 @@ export function NewActionPage() {
                   </select>
                 </label>
                 {kind === "update_agent" && <p className="hint">{t("actions.wizard.updateAgentHint")}</p>}
-                {kind === "update_agent" && packages.status === "ok" && packageOptions.length === 0 && (
-                  <div className="alert alert-warning" role="status">
-                    {t("actions.wizard.noAgentPackage")}
+                {kind === "update_agent" && (
+                  <div className="report-actions">
+                    {(["windows", "darwin"] as const)
+                      .filter((p) => platforms.size === 0 || platforms.has(p))
+                      .map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={busy}
+                          onClick={() => void pickBundledAgent(p)}
+                        >
+                          {t("actions.wizard.bundledAgent", { platform: t(`machines.platform.${p}`) })}
+                        </button>
+                      ))}
                   </div>
                 )}
               </>

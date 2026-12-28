@@ -40,6 +40,7 @@ import (
 	"github.com/BerkayAtag/BerOps/agent/internal/runner"
 	"github.com/BerkayAtag/BerOps/agent/internal/scanner"
 	"github.com/BerkayAtag/BerOps/agent/internal/sysres"
+	"github.com/BerkayAtag/BerOps/shared/bundle"
 	"github.com/BerkayAtag/BerOps/shared/protocol"
 	"github.com/BerkayAtag/BerOps/shared/service"
 	"github.com/BerkayAtag/BerOps/shared/version"
@@ -140,8 +141,12 @@ func cmdConfigure(args []string, enrollNow bool) error {
 	server := fs.String("server", "", "sunucu (veya relay) adresi, ör. https://ber.example.test:52311")
 	key := fs.String("key", "", "kayıt anahtarı (berreg_...)")
 	caHash := fs.String("ca-hash", "", "sunucu CA parmak izi (sha256:...)")
+	embedded := fs.String("bundle", "", "konsoldan indirilen kurulum paketindeki bağlantı bilgisi")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *embedded != "" {
+		return configureFromBundle(*dataDir, *embedded)
 	}
 	cfg := config.Config{
 		ServerURL:       strings.TrimRight(strings.TrimSpace(*server), "/"),
@@ -168,6 +173,44 @@ func cmdConfigure(args []string, enrollNow bool) error {
 	if st.Status == protocol.StatusPending {
 		fmt.Println("Makine konsolda yönetici onayı bekliyor.")
 	}
+	return nil
+}
+
+// configureFromBundle, kurulum paketine gömülü bağlantı bilgisini uygular. Genel (özelleştirilmemiş)
+// pakette ve ajan zaten aynı sunucuya kayıtlıysa hiçbir şey değiştirmez; başka bir sunucuya
+// kayıtlıysa eski kayıt silinir ve ajan yeni sunucuya kaydolur.
+func configureFromBundle(dataDir, value string) error {
+	b, err := bundle.Decode(value)
+	if errors.Is(err, bundle.ErrEmpty) {
+		fmt.Println("Pakette bağlantı bilgisi yok; mevcut yapılandırma korunuyor.")
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	next := config.Config{ServerURL: strings.TrimRight(b.Server, "/"), CAHash: b.CAHash, RegistrationKey: b.Key}
+	if err := next.Validate(); err != nil {
+		return err
+	}
+	ids := identity.Store{Dir: dataDir}
+	cur, cerr := config.Load(dataDir)
+	next.LogLevel = cur.LogLevel
+	if _, _, err := ids.Load(); err == nil {
+		// CA parmak izi sunucunun kimliğidir; adres değiştiyse yalnızca adres güncellenir.
+		if cerr == nil && cur.CAHash == next.CAHash {
+			cur.ServerURL, cur.RegistrationKey = next.ServerURL, ""
+			fmt.Println("Ajan bu sunucuya zaten kayıtlı:", cur.ServerURL)
+			return config.Save(dataDir, cur)
+		}
+		fmt.Println("Ajan başka bir sunucuya kayıtlıydı; yeni sunucuya kaydolacak:", next.ServerURL)
+		if err := ids.Reset(); err != nil {
+			return err
+		}
+	}
+	if err := config.Save(dataDir, next); err != nil {
+		return err
+	}
+	fmt.Println("Yapılandırma kaydedildi; sunucu:", next.ServerURL)
 	return nil
 }
 
@@ -329,7 +372,7 @@ func agentMain(ctx context.Context, dataDir string, cfg config.Config, log *slog
 	jr.Version = version.Version
 	jr.OnFinished = func(j *protocol.Job) {
 		// Yama kurulumundan sonra eksik yama listesi de yenilenmeli: tam tarama.
-		if j.Kind == protocol.JobDeployPatch {
+		if j.Kind == protocol.JobDeployPatch || j.FullRescan {
 			sc.RequestFullScan()
 			return
 		}
@@ -347,6 +390,7 @@ func agentMain(ctx context.Context, dataDir string, cfg config.Config, log *slog
 		Collect:         hi.Collect,
 		StartedAt:       started,
 		InventoryHashes: sc.UploadedHashes,
+		Wake:            c.Wake,
 		OnResponse: func(resp *protocol.HeartbeatResponse) {
 			sc.ApplyHeartbeat(resp)
 			if len(resp.ActionKey) > 0 {

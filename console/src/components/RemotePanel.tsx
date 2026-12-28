@@ -570,7 +570,13 @@ function Registry({ call, canWrite }: { call: CallFn; canWrite: boolean }) {
   );
 }
 
-const FLAG_KEYS: (keyof RemoteFlags)[] = ["performance", "services", "registry_read", "registry_write"];
+const FLAG_KEYS: (keyof RemoteFlags)[] = [
+  "terminal",
+  "performance",
+  "services",
+  "registry_read",
+  "registry_write",
+];
 
 export function RemotePanel({ machineId }: { machineId: string }) {
   const { t, i18n } = useTranslation();

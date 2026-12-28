@@ -4,7 +4,8 @@
 # Yapılandırma şu kaynaklardan biri varsa otomatik yapılır (öncelik sırasıyla):
 #   1. MDM yönetilen tercihleri: /Library/Managed Preferences/io.github.berkayatag.berops.agent.plist
 #      (anahtarlar: Server, RegistrationKey, CAHash)
-#   2. /private/tmp/berops-agent-install.conf (SERVER=..., REGKEY=..., CAHASH=... satırları; okunduktan sonra silinir)
+#   2. Konsoldan indirilen paketin sonuna eklenmiş bağlantı bilgisi (BEROPS1:...); parametre gerekmez.
+#   3. /private/tmp/berops-agent-install.conf (SERVER=..., REGKEY=..., CAHASH=... satırları; okunduktan sonra silinir)
 # Hiçbiri yoksa ajan yapılandırma bekler: sudo berops-agent configure -server ... -key ... -ca-hash ...
 set -u
 LABEL=io.github.berkayatag.berops.agent
@@ -24,6 +25,13 @@ if [ -f "$MANAGED" ]; then
 	SERVER=$(/usr/bin/defaults read "$MANAGED" Server 2>/dev/null || true)
 	REGKEY=$(/usr/bin/defaults read "$MANAGED" RegistrationKey 2>/dev/null || true)
 	CAHASH=$(/usr/bin/defaults read "$MANAGED" CAHash 2>/dev/null || true)
+fi
+# $1, kurulan paket dosyasının yoludur. Yalnızca bilinen önekli, base64url bir satır okunur.
+if [ -z "$REGKEY" ] && [ -f "${1:-}" ]; then
+	BUNDLE=$(/usr/bin/tail -c 2048 "$1" | LC_ALL=C /usr/bin/grep -a -o 'BEROPS1:[A-Za-z0-9_-]\{40,\}' | /usr/bin/tail -n 1)
+	if [ -n "$BUNDLE" ]; then
+		"$BIN" configure -bundle "$BUNDLE" || echo "paketteki bağlantı bilgisi uygulanamadı; daemon yapılandırma bekleyecek"
+	fi
 fi
 CONF=/private/tmp/berops-agent-install.conf
 if [ -z "$REGKEY" ] && [ -f "$CONF" ]; then

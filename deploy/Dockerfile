@@ -9,7 +9,7 @@ COPY console/ ./
 COPY design/ /src/design/
 RUN npm run build
 
-FROM golang:1.27.4-alpine AS server
+FROM golang:1.27.5-alpine AS server
 ARG VERSION=0.0.0-dev
 ARG COMMIT=unknown
 WORKDIR /src
@@ -26,8 +26,11 @@ RUN apk add --no-cache ca-certificates tzdata \
     && addgroup -S ber && adduser -S -G ber -h /var/lib/ber ber
 COPY --from=server /out/berops-server /usr/local/bin/berops-server
 COPY --from=console /src/console/dist /usr/share/ber/console
+# Konsoldan indirilen ajan paketleri (sürüm iş akışı doldurur; yerel derlemede boş olabilir).
+COPY deploy/agents/ /usr/share/ber/agents/
 ENV BER_DATA_DIR=/var/lib/ber \
-    BER_CONSOLE_STATIC_DIR=/usr/share/ber/console
+    BER_CONSOLE_STATIC_DIR=/usr/share/ber/console \
+    BER_AGENT_INSTALLER_DIR=/usr/share/ber/agents
 USER ber
 WORKDIR /var/lib/ber
 VOLUME ["/var/lib/ber"]

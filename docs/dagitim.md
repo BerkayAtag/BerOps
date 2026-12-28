@@ -14,7 +14,7 @@ Teknisyen yalnızca kütüphanede **var olan** paketleri gönderebilir; komut ya
 
 ## Paket kütüphanesi
 
-**Paket Kütüphanesi → Paket yükle** ile paket eklenir.
+**Yazılım → Kütüphanem → Paket yükle** ile paket eklenir.
 
 | Platform | Yükleyici | Varsayılan kurulum komutu | Başarı kodları |
 |---|---|---|---|

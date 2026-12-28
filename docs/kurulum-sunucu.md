@@ -16,6 +16,7 @@ BerOps sunucusu (`berops-server`) tek bir programdır. Hem konsolu (HTTPS, varsa
 - **Önerilen başlangıç:** 2 vCPU ve 4 GB RAM. Disk ihtiyacı paket kütüphanesine göre değişir; paket dosyaları veri klasöründe tutulur.
 - **Ağ:** Konsol için TCP 8443 (yöneticilerden sunucuya), ajanlar için TCP 52311 (ajanlardan veya relay'lerden sunucuya).
 - **CVE verisi için dış erişim:** `services.nvd.nist.gov`, `api.msrc.microsoft.com`, `www.cisa.gov`, `epss.empiricalsecurity.com`. İnternet yoksa [çevrim dışı klasör](cve.md) kullanılabilir.
+- **Hazır paketler için dış erişim:** Üreticilerin indirme adresleri ve `catalog.update.microsoft.com` ([ayrıntı](katalog-ve-iyilestirme.md#ağ-ve-ayarlar)). Paketler sunucuda durduğu için disk için 50 GB veya üstü önerilir.
 - **Sunucu adı:** Ajanların sunucuya bağlanacağı DNS adı (ör. `ber.ornek.local`). Bu ad ajan sertifikasına yazılır; sonradan değişirse ajanlar yeni adla yeniden yapılandırılmalıdır.
 
 ## Windows Server MSI
@@ -58,7 +59,7 @@ msiexec /i BerOps-Server-x64.msi /qn ^
 
 | Yol | İçerik |
 |---|---|
-| `C:\Program Files\BerOps\Server\` | `berops-server.exe`, `console\` (konsol dosyaları) |
+| `C:\Program Files\BerOps\Server\` | `berops-server.exe`, `console\` (konsol dosyaları), `agents\` (konsoldan indirilen ajan paketleri) |
 | `C:\ProgramData\BerOps\Server\berops-server.yaml` | Yapılandırma (veritabanı parolasını içerir; yalnızca yöneticiler okuyabilir) |
 | `C:\ProgramData\BerOps\Server\data\pki\` | İç CA, aksiyon imza anahtarı, gizli değer anahtarı — **yedekleyin** |
 | `C:\ProgramData\BerOps\Server\data\packages\` | Paket kütüphanesi dosyaları |
@@ -116,10 +117,11 @@ WantedBy=multi-user.target
 ## Kurulumdan sonra
 
 1. **Konsola girin:** `https://<sunucu>:8443`. Sertifika iç CA'dan üretildiyse tarayıcı uyarı verir. `data/pki/ca.crt` dosyasını yönetici bilgisayarlarına güvenilir kök olarak dağıtın veya kurumsal bir sertifika kullanın.
-2. **Kayıt anahtarı üretin:** *Ajan indir* sayfası, sunucu adresi, kayıt anahtarı ve CA parmak izi gömülü kurulum komutlarını hazırlar. Ayrıntılar: [Windows ajanı](kurulum-ajan-windows.md), [macOS ajanı](kurulum-ajan-macos.md).
+2. **Ajanları kurun:** *Makineler → Ajan kur* sayfasından inen MSI veya PKG dosyasını makinelerde çalıştırın; parametre gerekmez. Ayrıntılar: [Windows ajanı](kurulum-ajan-windows.md), [macOS ajanı](kurulum-ajan-macos.md).
 3. **Active Directory (isteğe bağlı):** Ayarlar → Active Directory ([ad-entegrasyonu.md](ad-entegrasyonu.md)).
 4. **CVE kaynakları:** İlk eşitleme açılıştan sonra kendiliğinden başlar. NVD için API anahtarı (`BER_NVD_API_KEY`) eşitlemeyi hızlandırır ([cve.md](cve.md)).
-5. **Şubeler:** Gerekirse relay kurun ([relay/README.md](../relay/README.md)).
+5. **Otomatik iyileştirme (isteğe bağlı):** *Güvenlik → İyileştirme* sayfasındaki hazır politikayı açın ([katalog-ve-iyilestirme.md](katalog-ve-iyilestirme.md)).
+6. **Şubeler:** Gerekirse relay kurun ([relay/README.md](../relay/README.md)).
 
 ## Yapılandırma başvurusu
 
@@ -140,6 +142,9 @@ agent:
   hostnames: [localhost, 127.0.0.1]
   heartbeat_seconds: 60
   cert_validity: 8760h
+  wake_connections: 5000              # açık tutulan uyandırma bağlantısı; 0 = kapalı
+  installer_dir: ""                   # ajan paketleri; boşsa programın yanındaki agents klasörü
+                                      # (veya BER_AGENT_INSTALLER_DIR), o da yoksa GitHub yayını
 session:
   idle_timeout: 30m
   absolute_timeout: 12h
@@ -149,6 +154,11 @@ cve:
   nvd_api_key: ""                     # tercihen BER_NVD_API_KEY
   msrc_months: 12
   offline_dir: ""
+catalog:
+  enabled: true
+  url: https://github.com/BerkayAtag/BerOps/releases/download/katalog/katalog.json.gz
+  sync_interval: 12h
+  allow_private_hosts: false
 ```
 
 ## Yedekleme

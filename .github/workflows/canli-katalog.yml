@@ -1,0 +1,94 @@
+name: Canlı katalog denemesi
+
+# Gerçek satıcı sunucularından paket hazırlayıp gerçek Windows ve macOS makinesine kurar.
+# Dış sunuculara bağlı olduğu için CI'dan ayrıdır.
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "server/internal/catalog/**"
+      - "server/internal/api/catalog_service.go"
+      - "server/internal/api/remediation.go"
+      - ".github/workflows/canli-katalog.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canli-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - working-directory: console
+        run: npm ci && npm run build
+      - name: MSI paketleri
+        shell: pwsh
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          foreach ($v in '0.0.0', '0.0.1') {
+            go build -trimpath -ldflags "-X github.com/BerkayAtag/BerOps/shared/version.Version=$v-ci" -o dist/$v/berops-agent.exe ./agent/cmd/berops-agent
+            go build -trimpath -ldflags "-X github.com/BerkayAtag/BerOps/shared/version.Version=$v-ci" -o dist/$v/berops-server.exe ./server/cmd/berops-server
+            ./installers/windows/build.ps1 -Version "$v-ci" -AgentExe dist/$v/berops-agent.exe -ServerExe dist/$v/berops-server.exe -ConsoleDir console/dist -OutDir dist/$v
+          }
+          $svc = Get-Service -Name 'postgresql*'
+          Set-Service $svc.Name -StartupType Manual
+          Start-Service $svc.Name
+      - name: Microsoft Update Kataloğu'ndan güncelleme
+        env:
+          BER_LIVE_TEST: "1"
+        run: go test -v -timeout 30m -run TestLiveMSUpdate ./server/internal/catalog
+      - name: Katalogdan kurulum ve Windows güncellemesi
+        shell: pwsh
+        run: ./installers/windows/test-msi.ps1 -Live -AgentMsi (Resolve-Path dist/0.0.0/BerOps-Agent-x64.msi) -AgentUpdateMsi (Resolve-Path dist/0.0.1/BerOps-Agent-x64.msi) -ServerMsi (Resolve-Path dist/0.0.0/BerOps-Server-x64.msi) -DatabaseUrl 'postgres://postgres:root@localhost:5432/postgres?sslmode=disable'
+      - name: Sunucu günlüğü
+        if: failure()
+        shell: pwsh
+        run: Get-Content "$env:ProgramData\BerOps\Server\data\logs\berops-server.log", "$env:ProgramData\BerOps\Agent\logs\agent.log" -Tail 80 -ErrorAction SilentlyContinue
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Paketler
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          for v in 0.0.0 0.0.1; do
+            go build -trimpath -ldflags "-X github.com/BerkayAtag/BerOps/shared/version.Version=$v-ci" -o dist/$v/berops-agent ./agent/cmd/berops-agent
+            installers/macos/build-pkg.sh $v-ci dist/$v/berops-agent dist/$v/BerOps-Agent.pkg
+          done
+          go build -trimpath -o dist/berops-server ./server/cmd/berops-server
+          # Sunucuyla gelen katalog yerine Homebrew'un güncel listesi kullanılır.
+          go run ./server/cmd/berops-katalog -casks https://formulae.brew.sh/api/cask.json -min-macos 2500 -o server/internal/catalog/data/katalog.json.gz
+          go build -trimpath -o dist/berops-server ./server/cmd/berops-server
+          sudo installer -pkg dist/0.0.0/BerOps-Agent.pkg -target /
+      - name: PostgreSQL
+        run: |
+          brew install postgresql@17
+          brew services start postgresql@17
+          for _ in $(seq 30); do "$(brew --prefix postgresql@17)/bin/pg_isready" -h localhost && break || sleep 1; done
+          "$(brew --prefix postgresql@17)/bin/createdb" -h localhost berops
+      - name: Katalogdan kurulum
+        env:
+          LIVE: "1"
+        run: installers/macos/test-update.sh dist/berops-server dist/0.0.1/BerOps-Agent.pkg 0.0.1-ci "postgres://$(whoami)@localhost:5432/berops?sslmode=disable"

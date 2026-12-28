@@ -43,9 +43,18 @@ func Secure(dir string) error {
 		admins, nil, dacl, nil); err != nil {
 		return err
 	}
-	inherit, err := windows.ACLFromEntries(nil, nil)
+	// Boş (nil olmayan) izin listesi: açık izinler silinir, yalnızca miras kalır. ACLFromEntries
+	// girişsiz çağrıldığında panikler; nil DACL ise herkese tam yetki demektir.
+	empty, err := windows.SecurityDescriptorFromString("D:")
 	if err != nil {
 		return err
+	}
+	inherit, _, err := empty.DACL()
+	if err != nil {
+		return err
+	}
+	if inherit == nil {
+		return errors.New("boş izin listesi oluşturulamadı")
 	}
 	var errs []error
 	walkErr := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {

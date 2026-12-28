@@ -47,6 +47,7 @@
       <Directory Id="ManufacturerFolder" Name="BerOps">
         <Directory Id="INSTALLFOLDER" Name="Server">
           <Directory Id="CONSOLEFOLDER" Name="console" />
+          <Directory Id="AGENTSFOLDER" Name="agents" />
         </Directory>
       </Directory>
     </StandardDirectory>
@@ -75,6 +76,7 @@
         <fw:FirewallException Id="BerAgentPort" Name="BerOps Agent API" Port="[AGENT_PORT]" Protocol="tcp" Scope="any" />
       </Component>
       <Files Directory="CONSOLEFOLDER" Include="$(ConsoleDir)\**" />
+      <Files Directory="AGENTSFOLDER" Include="$(AgentsDir)\**" />
     </ComponentGroup>
 
     <Feature Id="Main" Title="BerOps Server" Level="1">
