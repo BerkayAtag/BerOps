@@ -78,17 +78,25 @@ func (m *MSUpdate) Files(ctx context.Context, updateID string) ([]string, error)
 		if m.BaseURL == "" {
 			u.Scheme = "https"
 		}
-		switch strings.ToLower(path.Ext(u.Path)) {
-		case ".msu", ".cab", ".exe":
-			if s := u.String(); !strings.Contains(strings.ToLower(u.Path), "express") && !slices.Contains(out, s) {
-				out = append(out, s)
-			}
+		if s := u.String(); installableUpdate(u.Path) && !slices.Contains(out, s) {
+			out = append(out, s)
 		}
 	}
 	if len(out) == 0 {
 		return nil, ErrNoUpdateFile
 	}
 	return out, nil
+}
+
+// installableUpdate, dosyanın sunucudan dağıtılabilen bir Windows bileşeni paketi olduğunu döner.
+// Defender ve Office gibi ürünlerin .exe/.cab dosyaları ürüne özgü kurulum ister; onları doğru
+// kuran Windows Update'tir.
+func installableUpdate(file string) bool {
+	name := strings.ToLower(path.Base(file))
+	if strings.Contains(name, "express") {
+		return false
+	}
+	return strings.HasSuffix(name, ".msu") || strings.HasPrefix(name, "windows") && strings.HasSuffix(name, ".cab")
 }
 
 func microsoftHost(h string) bool {

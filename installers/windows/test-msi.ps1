@@ -109,6 +109,7 @@ $acl = Get-Acl "$env:ProgramData\BerOps\Agent"
 $sids = @($acl.Access | ForEach-Object { $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value })
 Assert $acl.AreAccessRulesProtected 'Ajan veri dizini ProgramData izinlerini devralmıyor'
 Assert (-not ($sids | Where-Object { $_ -notin @('S-1-5-18', 'S-1-5-32-544') })) "Ajan veri dizininde yalnızca SYSTEM ve Administrators var ($($sids -join ', '))"
+Assert (-not (Select-String -Path "$env:ProgramData\BerOps\Agent\logs\agent.log" -SimpleMatch -Pattern 'panik' -Quiet)) 'Ajan günlüğünde panik yok'
 
 $meta = @{ name = 'BerOps Agent'; version = 'ci-guncelleme'; platform = 'windows'; installer = 'msi' } | ConvertTo-Json
 $pkg = Invoke-RestMethod -Uri "$base/api/v1/packages" -Method Post -WebSession $web -SkipCertificateCheck -Headers $headers `
@@ -196,7 +197,7 @@ if ($Live) {
     Assert ($script:dep.status -eq 'done' -and -not $script:dep.error) "Paket sunucuda hazırlandı: $($script:dep.name) $($script:dep.error)"
     $aid = @($script:dep.action_ids)[0]
     $script:target = $null
-    Wait-Until { $script:target = (Api GET "/api/v1/actions/$aid").targets[0]; $script:target.status -in @('succeeded', 'failed') } 1200 'dağıtım bitmedi'
+    Wait-Until { $script:target = (Api GET "/api/v1/actions/$aid").targets[0]; $script:target.status -in @('succeeded', 'failed') -or ($script:target.status -eq 'pending' -and $script:target.attempts -ge 1) } 1200 'dağıtım bitmedi'
     Write-Host $script:target.stdout $script:target.stderr $script:target.error
     $script:target
   }
@@ -217,7 +218,8 @@ if ($Live) {
     $d = Api POST '/api/v1/catalog/deploy' @{ id = "msu:$($kbs.update_id)"; machine_ids = @($mid) }
     $r = Wait-Deploy $d.id
     Write-Host "Güncelleme sonucu: $($r.status) $($r.exit_code)"
-    Assert ($r.exit_code -ne 90) 'Microsoft imzası hedefte doğrulandı'
+    Assert ($r.status -ne 'pending' -or $r.attempts -ge 1) 'Güncelleme makinede çalıştırıldı'
+    Assert ($r.exit_code -ne 90) 'Microsoft imzası reddedilmedi'
   }
 }
 Invoke-Msi @('/x', $downloaded, '/qn')

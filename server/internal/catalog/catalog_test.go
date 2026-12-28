@@ -197,6 +197,12 @@ downloadInformation[0].files[2].url = 'https://kotu.example/x.msu';`
 	if _, err := m.Files(context.Background(), "22222222-2222-3333-4444-555555555555"); !errors.Is(err, ErrNoUpdateFile) {
 		t.Errorf("dosyasız güncelleme: %v", err)
 	}
+	for name, want := range map[string]bool{"a/windows11.0-kb1-x64.msu": true, "a/Windows10.0-KB2-x64.cab": true,
+		"a/updateplatform.amd64fre_1.exe": false, "a/mso-x-none_1.cab": false, "a/windows10.0-kb3-x64-express.cab": false} {
+		if installableUpdate(name) != want {
+			t.Errorf("installableUpdate(%q) = %v", name, !want)
+		}
+	}
 	if _, err := m.Files(context.Background(), "x'; drop"); err == nil {
 		t.Error("geçersiz kimlik reddedilmeli")
 	}

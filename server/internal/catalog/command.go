@@ -179,10 +179,6 @@ Complete-Update $p.ExitCode`)
 		return mk(`Test-MicrosoftSignature $file
 & "$env:SystemRoot\System32\dism.exe" /Online /Add-Package "/PackagePath:$file" /Quiet /NoRestart
 Complete-Update $LASTEXITCODE`)
-	case ".exe":
-		return mk(`Test-MicrosoftSignature $file
-$p = Start-Process -FilePath $file -ArgumentList '/quiet /norestart' -Wait -PassThru
-Complete-Update $p.ExitCode`)
 	case ".zip":
 		if target == "" || strings.ContainsAny(target, `/\'"$`+"`") {
 			return Command{}, fmt.Errorf("güncelleme dosya adı geçersiz: %q", target)

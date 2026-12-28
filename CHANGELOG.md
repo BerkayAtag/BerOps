@@ -24,6 +24,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) esas alınara
 
 ### Güvenlik
 
+- Windows ajanı açılışta veri klasöründeki mevcut dosyaların izinlerini sıfırlarken panikliyor ve bu adımı atlıyordu; klasörün kendisi korunuyordu. Giderildi ve testi eklendi.
 - Go 1.27.5'e yükseltildi (`GO-2026-7049`, `GO-2026-7051`, `GO-2026-7052`).
 - Konsolun geliştirme araçlarındaki `vite`, `parse5`, `semver` ve `minimatch` uyarıları kapatıldı.
 

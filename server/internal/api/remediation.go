@@ -477,7 +477,7 @@ func (s *Server) fixPatch(ctx context.Context, p store.RemediationPolicy, n need
 			// Katalogda dosyası yok: makine kendi güncelleme kaynağından (WSUS / Windows Update) kurar.
 		}
 	}
-	if err = s.deployPatchViaAgent(ctx, n, ids, policyDraft(p)); err == nil {
+	if _, err = s.deployPatchViaAgent(ctx, n, ids, policyDraft(p)); err == nil {
 		actions, machines = 1, len(ids)
 	}
 	return
@@ -543,19 +543,18 @@ func (s *Server) submitBuilt(ctx context.Context, packageID string, ids []string
 }
 
 // deployPatchViaAgent, güncellemeyi makinenin kendi güncelleme kaynağından kurdurur.
-func (s *Server) deployPatchViaAgent(ctx context.Context, n need, ids []string, d actionDraft) error {
+func (s *Server) deployPatchViaAgent(ctx context.Context, n need, ids []string, d actionDraft) (*store.Action, error) {
 	shell, command, codes, err := patchJob(n.Platform, []string{n.ID})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	d.Job.Kind, d.Job.TimeoutSeconds = protocol.JobDeployPatch, 7200
 	d.Job.Shell, d.Job.Command, d.Job.SuccessCodes, d.Job.Patches = shell, command, codes, []string{n.ID}
 	d.Name = cmp.Or(d.Name, n.Name)
 	if d, err = s.finishDraft(ctx, d, ids); err != nil {
-		return err
+		return nil, err
 	}
-	_, err = s.submitAction(ctx, d)
-	return err
+	return s.submitAction(ctx, d)
 }
 
 // --- Elle başlatılan katalog dağıtımları ---
@@ -656,6 +655,16 @@ func (s *Server) processDeploy(ctx context.Context, d store.DeployRequest) (done
 	}
 	var errs []string
 	for _, p := range parts {
+		if p.build.Status == store.BuildFailed && p.build.Permanent && strings.HasPrefix(d.CatalogID, msuPrefix) {
+			// Tek başına kurulabilir dosyası yok: makine kendi güncelleme kaynağından kurar.
+			a, err := s.deployPatchViaAgent(ctx, need{ID: d.CatalogID[len(msuPrefix):], Name: d.Name, Platform: protocol.PlatformWindows}, p.ids, draft)
+			if err != nil {
+				errs = append(errs, err.Error())
+				continue
+			}
+			actions = append(actions, a.ID)
+			continue
+		}
 		if p.build.Status == store.BuildFailed {
 			errs = append(errs, p.build.Error)
 			continue

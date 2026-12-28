@@ -19,7 +19,7 @@ BerOps, eksik güncellemeyi yalnızca göstermez: dosyayı üreticisinden indiri
 
 ### Windows ve Office güncellemeleri
 
-Yamalar normalde Windows Update veya WSUS üzerinden kurulur. İyileştirme, eksik Windows güncellemesini **Microsoft Update Kataloğu**'ndan sunucuya indirip buradan dağıtır; böylece internete çıkamayan makineler de güncellenir. Katalogda tek başına kurulabilir dosyası olmayan güncellemeler Windows Update üzerinden kurulur.
+Yamalar normalde Windows Update veya WSUS üzerinden kurulur. İyileştirme, eksik Windows güncellemesini **Microsoft Update Kataloğu**'ndan sunucuya indirip buradan dağıtır; böylece internete çıkamayan makineler de güncellenir. Bu yol Windows bileşen paketleri (`.msu`, `windows*.cab`) içindir. Office, Defender ve tek başına kurulabilir dosyası olmayan güncellemeleri makine kendi Windows Update veya WSUS kaynağından kurar.
 
 ## Otomatik iyileştirme
 
