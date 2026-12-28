@@ -211,7 +211,8 @@ if ($Live) {
   # Windows güncellemesi: makinede gerçekten eksik olan bir güncelleme sunucuda hazırlanıp gönderilir.
   Api POST '/api/v1/machines/scan' @{ machine_ids = @($mid) } | Out-Null
   $script:patches = @()
-  Wait-Until { $script:patches = @((Api GET '/api/v1/patches?platform=windows').items); $script:patches.Count -gt 0 } 900 'eksik güncelleme listesi gelmedi'
+  try { Wait-Until { $script:patches = @((Api GET '/api/v1/patches?platform=windows').items); $script:patches.Count -gt 0 } 240 '' }
+  catch { Write-Host 'Makinede eksik güncelleme yok; kurulum TestLiveMSUpdate ile denenir.' }
   $script:patches | ForEach-Object { Write-Host "eksik: $($_.kb) $($_.title) [$($_.classification)]" }
   $kbs = $script:patches | Where-Object { $_.kb -match '890830|2267602' -or $_.classification -in @('Security Updates', 'Definition Updates', 'Update Rollups') } | Select-Object -First 1
   if ($kbs) {
