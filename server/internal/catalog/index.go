@@ -123,7 +123,7 @@ func NormalizeName(name string, versions ...string) string {
 		for _, v := range versions {
 			v = strings.ToLower(strings.TrimPrefix(v, "v"))
 			// Kısa sürümler ("11", "3.11") ana sürümü belirtebilir; yalnızca tam sürüm atılır.
-			if f = strings.TrimPrefix(f, "v"); v != "" && strings.Contains(f, ".") && (f == v || strings.Trim(strings.TrimPrefix(v, f+"."), "0.") == "") {
+			if t := strings.TrimPrefix(f, "v"); v != "" && strings.Contains(t, ".") && (t == v || strings.Trim(strings.TrimPrefix(v, t+"."), "0.") == "") {
 				drop = true // "23.01" ile "23.01.00.0" aynı sürümdür
 			}
 		}

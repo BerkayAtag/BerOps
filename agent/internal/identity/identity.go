@@ -197,3 +197,13 @@ func (s Store) PinActionKey(key []byte) error {
 	}
 	return writeAtomic(s.path(actionKeyFile), key, 0o600)
 }
+
+// Reset, kaydı siler; ajan başka bir sunucuya yeniden kaydolabilir. Anahtar da yenilenir.
+func (s Store) Reset() error {
+	for _, f := range []string{stateFile, certFile, caFile, actionKeyFile, keyFile} {
+		if err := os.Remove(s.path(f)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}

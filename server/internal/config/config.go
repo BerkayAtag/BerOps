@@ -94,6 +94,9 @@ type AgentConfig struct {
 	// sınırıdır. Sınır içindeki ajanlara iş ve uzaktan oturum saniyeler içinde ulaşır; geri
 	// kalanlar bir sonraki heartbeat'i bekler. 0 ise kapalıdır.
 	WakeConnections int `yaml:"wake_connections"`
+	// InstallerDir, konsoldan indirilen ajan paketlerinin (BerOps-Agent-x64.msi, BerOps-Agent.pkg)
+	// klasörüdür. Boşsa sunucu programının yanındaki agents klasörü ve GitHub yayını kullanılır.
+	InstallerDir string `yaml:"installer_dir"`
 }
 
 // SessionConfig, konsol oturum süreleridir.
@@ -168,6 +171,9 @@ func applyEnv(cfg *Config) {
 	}
 	if v := os.Getenv("BER_CONSOLE_STATIC_DIR"); v != "" {
 		cfg.Console.StaticDir = v
+	}
+	if v := os.Getenv("BER_AGENT_INSTALLER_DIR"); v != "" {
+		cfg.Agent.InstallerDir = v
 	}
 	if v := os.Getenv("BER_NVD_API_KEY"); v != "" {
 		cfg.CVE.NVDAPIKey = v

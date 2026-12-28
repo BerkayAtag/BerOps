@@ -11,7 +11,9 @@ param(
   [Parameter(Mandatory)] [string] $AgentExe,
   [Parameter(Mandatory)] [string] $ServerExe,
   [Parameter(Mandatory)] [string] $ConsoleDir,
-  [Parameter(Mandatory)] [string] $OutDir
+  [Parameter(Mandatory)] [string] $OutDir,
+  # Sunucu MSI'ına eklenecek macOS ajan paketi (isteğe bağlı; Windows ajanı her zaman eklenir).
+  [string] $MacAgentPkg = ''
 )
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
@@ -36,22 +38,34 @@ $escaped = $license.Replace('\', '\\').Replace('{', '\{').Replace('}', '\}') -re
 $rtf = Join-Path $OutDir 'License.rtf'
 Set-Content -Path $rtf -Encoding ascii -Value "{\rtf1\ansi\deff0{\fonttbl{\f0 Consolas;}}\f0\fs16 $escaped}"
 
+# Konsolun indirme anında doldurduğu yer tutucu: shared/bundle ile aynı uzunlukta (1024) olmalı.
+$placeholder = 'BEROPS1:' + ('.' * 1016)
+
 wix build -arch x64 -culture tr-TR `
   -ext WixToolset.Util.wixext `
+  -d BundlePlaceholder=$placeholder `
   -d Version=$msiVersion -d AgentExe=$((Resolve-Path $AgentExe).Path) `
   -o (Join-Path $OutDir "BerOps-Agent-x64.msi") `
   (Join-Path $here 'agent\BerAgent.wxs')
 if ($LASTEXITCODE -ne 0) { throw "ajan MSI derlenemedi" }
 
+# Konsoldan indirilecek ajan paketleri sunucuyla birlikte gelir; internete çıkmayan sunucu da
+# ajan kurulum dosyası üretebilir.
+$agents = Join-Path $OutDir 'agents'
+New-Item -ItemType Directory -Force -Path $agents | Out-Null
+Copy-Item (Join-Path $OutDir 'BerOps-Agent-x64.msi') $agents
+if ($MacAgentPkg) { Copy-Item $MacAgentPkg (Join-Path $agents 'BerOps-Agent.pkg') }
+
 wix build -arch x64 -culture tr-TR `
   -ext WixToolset.Util.wixext -ext WixToolset.UI.wixext -ext WixToolset.Firewall.wixext `
   -d Version=$msiVersion -d ServerExe=$((Resolve-Path $ServerExe).Path) `
-  -d ConsoleDir=$((Resolve-Path $ConsoleDir).Path) -d LicenseRtf=$rtf `
+  -d ConsoleDir=$((Resolve-Path $ConsoleDir).Path) -d LicenseRtf=$rtf -d AgentsDir=$agents `
   -o (Join-Path $OutDir "BerOps-Server-x64.msi") `
   (Join-Path $here 'server\BerServer.wxs') (Join-Path $here 'server\Firewall.tr-TR.wxl')
 if ($LASTEXITCODE -ne 0) { throw "sunucu MSI derlenemedi" }
 
 Remove-Item $rtf
+Remove-Item $agents -Recurse
 # WiX hata ayıklama dosyaları (.wixpdb) kurulum için gerekmez; yayına girmesin.
 Remove-Item (Join-Path $OutDir '*.wixpdb') -ErrorAction SilentlyContinue
 Get-ChildItem $OutDir -Filter *.msi | Format-Table Name, Length

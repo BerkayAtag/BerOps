@@ -37,6 +37,7 @@ const (
 	codeRemoteTimeout        = "remote.timeout"
 	codeRemoteFailed         = "remote.failed"
 	codeRemoteApproval       = "remote.approval_required"
+	codeInstallerMissing     = "agent.installer_unavailable"
 	codeCatalogDisabled      = "catalog.disabled"
 	codeRemoteAgentOld       = "remote.agent_outdated"
 )
