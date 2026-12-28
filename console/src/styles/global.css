@@ -754,6 +754,8 @@ svg {
 }
 
 .table-wrap {
+  /* Tablodaki görsel olarak gizli metinler konumlandırılmıştır; sayfayı değil tabloyu kaydırmalıdır. */
+  position: relative;
   overflow-x: auto;
 }
 
@@ -2061,8 +2063,46 @@ a.user-chip {
   }
 }
 
+.table td.version-cell {
+  min-width: 190px;
+  white-space: normal;
+}
+
+.table td.note-cell {
+  min-width: 150px;
+  max-width: 220px;
+  white-space: normal;
+}
+
+/* İşlem düğmesi, tablo yatay kaydığında da görünür kalır. */
+.table td.action-cell {
+  position: sticky;
+  right: 0;
+  background: var(--ber-surface);
+  text-align: right;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 @media (max-width: 640px) {
   .catalog-row {
     flex-wrap: wrap;
+  }
+
+  .list-rows li:has(> .report-actions) {
+    flex-wrap: wrap;
+  }
+
+  .list-rows li:has(> .report-actions) .grow {
+    flex: 1 1 60%;
+  }
+
+  .list-rows li:has(> .report-actions) .two-line > * {
+    white-space: normal;
   }
 }

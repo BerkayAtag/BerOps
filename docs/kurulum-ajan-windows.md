@@ -4,9 +4,24 @@ Windows ajanı `BerOpsAgent` adlı bir Windows servisi olarak `LocalSystem` hesa
 
 **Desteklenen sürümler:** Windows 10/11 ve Windows Server 2016 veya üstü (x64).
 
-## Kurulum komutu
+## Kurulum
 
-Konsoldaki **Ajan indir** sayfası komutu sunucu adresi, kayıt anahtarı ve CA parmak izi gömülü olarak üretir:
+1. Konsolda **Makineler → Ajan kur** sayfasını açın, **Windows için indir (MSI)** düğmesine basın.
+2. İnen dosyayı makinede çalıştırın. Başka bir şey girmeniz gerekmez.
+
+Dosya sunucu adresini, kayıt anahtarını ve CA parmak izini içinde taşır; aynı dosya istediğiniz kadar makinede kullanılabilir. Makine yaklaşık bir dakika içinde konsolda görünür. Sessiz kurulum:
+
+```bat
+msiexec /i BerOps-Agent-x64.msi /qn
+```
+
+> Dosya bir kayıt anahtarı taşır; parola gibi koruyun. Gerekirse **Seçenekler** altından geçerlilik süresi, kullanım sınırı veya yönetici onayı ekleyin. Anahtarı iptal ettiğinizde dosya yeni kayıt yapamaz, kurulu ajanlar etkilenmez.
+
+Bağlantı bilgisinin eklenmesi MSI'ın varsa kod imzasını geçersiz kılar. İmzalı dosya şart olan yerlerde GitHub'daki genel MSI'ı parametrelerle kurun.
+
+### Parametreli kurulum (genel MSI)
+
+[GitHub Releases](https://github.com/BerkayAtag/BerOps/releases/latest) sayfasındaki genel dosya parametre ister:
 
 ```bat
 msiexec /i BerOps-Agent-x64.msi /qn SERVER="https://ber.ornek.local:52311" REGKEY="berreg_..." CAHASH="sha256:..."
@@ -29,13 +44,11 @@ Kayıt anahtarı **onay gerektirecek** şekilde oluşturulduysa makine konsolda 
 ## Toplu dağıtım
 
 - **Microsoft Intune (Win32 uygulaması):** `.msi` dosyasını `.intunewin` olarak paketleyin.
-  - Kurulum komutu: yukarıdaki `msiexec` satırı.
+  - Kurulum komutu: `msiexec /i BerOps-Agent-x64.msi /qn` (konsoldan inen dosya).
   - Kaldırma komutu: `msiexec /x {ÜrünKodu} /qn`.
   - Algılama kuralı: MSI ürün kodu.
 - **Configuration Manager (SCCM/MECM):** Uygulama dağıtım türü olarak aynı komut satırı.
-- **Grup İlkesi:** GPO yazılım yüklemesi MSI özelliklerini doğrudan alamaz. İki yol vardır:
-  - Bilgisayar başlangıç betiğinde `msiexec` komutunu çalıştırın.
-  - `SERVER`, `REGKEY` ve `CAHASH` özelliklerini içeren bir dönüşüm (`.mst`) hazırlayıp GPO'ya ekleyin.
+- **Grup İlkesi:** Konsoldan inen dosyayı ağ paylaşımına koyup GPO yazılım yüklemesiyle atayın; dönüşüm (`.mst`) gerekmez. Paylaşımı yalnızca bilgisayar hesapları okuyabilsin.
 
 Aynı kayıt anahtarını birçok makinede kullanabilirsiniz. Kullanım sınırı ve geçerlilik süresi konsoldan belirlenir.
 
@@ -52,7 +65,7 @@ Aynı kayıt anahtarını birçok makinede kullanabilirsiniz. Kullanım sınır�
 
 ## Güncelleme ve kaldırma
 
-- **Konsoldan güncelleme (1.3 ve üstü ajanlar):** Yeni `BerOps-Agent-x64.msi` dosyasını paket kütüphanesine yükleyin, ardından **Yeni aksiyon → Ajan güncellemesi** ile makinelere veya gruplara gönderin. Ajan MSI'ı kendisi kurar ve yeniden başlar; sonucu yeni sürüm bildirir. `agents.manage` izni gerekir. 1.3 öncesi ajanlar bir kez elle (veya GPO ile) yükseltilmelidir.
+- **Konsoldan güncelleme (1.3 ve üstü ajanlar):** Sunucuyu yükselttikten sonra **Makineler** listesinde makineleri seçip **Ajanı güncelle** deyin; güncel paketi sunucu kütüphaneye kendisi ekler. Ajan MSI'ı kendisi kurar ve yeniden başlar; sonucu yeni sürüm bildirir. `agents.manage` izni gerekir. 1.3 öncesi ajanlar bir kez elle (veya GPO ile) yükseltilmelidir.
 - **Elle güncelleme:** Yeni MSI'ı aynı şekilde kurun. Kimlik ve yapılandırma korunur, ajan yeniden kayıt yapmaz.
 - **Kaldırma:** Programlar ve Özellikler'den ya da `msiexec /x BerOps-Agent-x64.msi /qn` ile. Servis, program dosyaları ve `C:\ProgramData\BerOps\Agent` (kimlik, günlükler) silinir; iz kalmaz. Makine konsolda çevrimdışı görünür ve oradan silinebilir.
 

@@ -5,6 +5,28 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) esas alınara
 
 ## [Yayımlanmamış]
 
+## [1.4.0] — 2026-12-28
+
+### Eklendi
+
+- **Canlı terminal:** Makine sayfasından tarayıcıda gerçek cmd, PowerShell, zsh veya sh oturumu. Çıktı anında gelir, oturum açık kalır; Ctrl+C, ok tuşları ve soru soran komutlar çalışır. Oturumlar denetim için kaydedilir. 1.4 ajanı gerekir.
+- **Hazır paketler:** Yaklaşık 10.000 Windows ve 3.500 macOS uygulaması. Sunucu dosyayı üreticisinden indirir, doğrular, paketler ve dağıtır. Katalog günde iki kez yenilenir.
+- **Otomatik iyileştirme:** Eski uygulamalar ve eksik güncellemeler sürekli izlenir; tek tıkla veya politikayla kapatılır. Pilot aşama, bakım penceresi ve hariç tutma desteklenir. Hazır politika kapalı gelir.
+- **Windows güncellemelerini sunucudan dağıtma:** Eksik güncelleme Microsoft Update Kataloğu'ndan sunucuya indirilir.
+- **Tek dosyayla ajan kurulumu:** Konsoldan inen MSI ve PKG parametre istemez; sunucu adresi ve kayıt anahtarı dosyanın içindedir.
+- **Uyandırma bağlantısı:** İşler ve uzaktan oturumlar heartbeat beklemeden saniyeler içinde başlar.
+- Yeni izinler: `remote.terminal`, `remediation.manage` (yalnızca Yönetici).
+
+### Değişti
+
+- Sol menü 21 öğeden 7'ye indi; ilgili sayfalar sekmelerde, ayarlar tek başlık altında. Adresler değişmedi.
+- Ajan paketleri sunucu kurulumuyla birlikte gelir; ajan güncellemesi için paket yüklemek gerekmez.
+
+### Güvenlik
+
+- Go 1.27.5'e yükseltildi (`GO-2026-7049`, `GO-2026-7051`, `GO-2026-7052`).
+- Konsolun geliştirme araçlarındaki `vite`, `parse5`, `semver` ve `minimatch` uyarıları kapatıldı.
+
 ## [1.3.1] — 2026-11-14
 
 ### Düzeltildi

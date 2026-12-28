@@ -16,4 +16,5 @@ Ajan tabanlı yama yönetim platformu. Spesifikasyonun aşamaları README'deki y
 - Geliştirme veritabanı: `docker compose -f deploy/docker-compose.dev.yml up -d --wait`
 - Go testleri: `BER_TEST_DATABASE_URL='postgres://ber:ber@localhost:5432/postgres?sslmode=disable' go test -race ./...`
 - Konsol: `npm --prefix console run lint`, `npm --prefix console test -- --run`, `npm --prefix console run build`
+- Hazır paket kataloğu (yerelde üretme): `go run ./server/cmd/berops-katalog -h`
 - Aşama kapatma: `/asama-tamamla <no> <başlık>`

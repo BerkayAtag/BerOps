@@ -41,9 +41,9 @@
 <main id="main">
   <section class="hero">
     <div class="hero-copy">
-      <p class="eyebrow" data-i18n="hero.eyebrow">Sürüm 1.3.1 · Windows ve macOS</p>
+      <p class="eyebrow" data-i18n="hero.eyebrow">Sürüm 1.4.0 · Windows ve macOS</p>
       <h1><span data-i18n="hero.t1">Yamalar, açıklar, uygulamalar.</span><br><em data-i18n="hero.t2">Tek konsoldan.</em></h1>
-      <p class="lead" data-i18n="hero.lead">Ajanlar eksik yamaları ve CVE'leri toplar; siz riske göre önceliklendirip imzalı, kademeli dağıtımlarla kapatırsınız.</p>
+      <p class="lead" data-i18n="hero.lead">Eksik yamayı ve eski uygulamayı bulur, paketi üreticisinden indirip hazırlar, imzalı ve kademeli dağıtımla kapatır.</p>
       <div class="actions">
         <a class="button" href="https://github.com/BerkayAtag/BerOps/releases/latest/download/BerOps-Server-x64.msi"><span data-i18n="hero.download">Sunucu kurulumunu indir</span> <span aria-hidden="true">↓</span></a>
         <a class="link" href="https://github.com/BerkayAtag/BerOps#readme" data-i18n="hero.docs">Belgeleri incele →</a>
@@ -51,8 +51,8 @@
       <ul class="facts">
         <li data-i18n="hero.f1">Windows ve macOS ajanı</li>
         <li>NVD · MSRC · KEV · EPSS</li>
-        <li data-i18n="hero.f2">Kademeli dağıtım</li>
-        <li data-i18n="hero.f3">Aydınlık ve karanlık tema</li>
+        <li data-i18n="hero.f2">13.000+ hazır paket</li>
+        <li data-i18n="hero.f3">Canlı terminal</li>
       </ul>
     </div>
     <figure class="hero-shot">
@@ -69,12 +69,14 @@
       <h2><span data-i18n="features.t1">Eksik yamayı bulun.</span><br><em data-i18n="features.t2">Kontrollü kapatın.</em></h2>
     </div>
     <div class="features">
-      <article><span class="num" data-i18n="f1.n">01 / Envanter</span><h3 data-i18n="f1.t">Eksik yamalar ve uygulamalar</h3><p data-i18n="f1.d">Windows Update ve softwareupdate taraması, yama seviyesi, kurulu uygulamalar.</p></article>
-      <article><span class="num" data-i18n="f2.n">02 / Risk</span><h3 data-i18n="f2.t">CVE motoru</h3><p data-i18n="f2.d">NVD, MSRC, KEV ve EPSS ile eşleşme; 0-100 risk skoru.</p></article>
-      <article><span class="num" data-i18n="f3.n">03 / Dağıtım</span><h3 data-i18n="f3.t">Yama, paket, komut</h3><p data-i18n="f3.d">Gruplara ve tüm filoya imzalı işler, SHA-256 doğrulama, saat bazlı hız sınırı.</p></article>
-      <article><span class="num" data-i18n="f4.n">04 / Kontrol</span><h3 data-i18n="f4.t">Kademeli ve pencereli</h3><p data-i18n="f4.d">Pilot halka, başarı eşiği, bakım penceresi ve otomatik yeniden deneme.</p></article>
-      <article><span class="num" data-i18n="f5.n">05 / Erişim</span><h3 data-i18n="f5.t">Active Directory ve roller</h3><p data-i18n="f5.d">LDAPS girişi, OU kapsamı; Yönetici, Teknisyen, Salt okunur.</p></article>
-      <article><span class="num" data-i18n="f6.n">06 / Ölçek</span><h3 data-i18n="f6.t">Relay ve bildirimler</h3><p data-i18n="f6.d">Şube önbelleği, Teams/Slack/e-posta, zamanlanmış raporlar.</p></article>
+      <article><span class="num" data-i18n="f1.n">01 / Otomatik</span><h3 data-i18n="f1.t">Açıkları kendisi kapatır</h3><p data-i18n="f1.d">Eksik uygulama veya Windows güncellemesini üreticisinden indirir, doğrular, paketler ve dağıtır.</p></article>
+      <article><span class="num" data-i18n="f2.n">02 / Katalog</span><h3 data-i18n="f2.t">13.000+ hazır paket</h3><p data-i18n="f2.d">Chrome, Adobe, 7-Zip, Zoom ve binlercesi. Windows ve macOS; katalog günde iki kez yenilenir.</p></article>
+      <article><span class="num" data-i18n="f3.n">03 / Terminal</span><h3 data-i18n="f3.t">Canlı cmd ve PowerShell</h3><p data-i18n="f3.d">Tarayıcıda gerçek kabuk, macOS'ta zsh. Çıktı anında gelir, oturumlar kayıt altında.</p></article>
+      <article><span class="num" data-i18n="f4.n">04 / Kurulum</span><h3 data-i18n="f4.t">Tek dosyayla ajan</h3><p data-i18n="f4.d">Konsoldan inen MSI veya PKG'yi çalıştırın. Parametre ve anahtar girmek yok.</p></article>
+      <article><span class="num" data-i18n="f5.n">05 / Risk</span><h3 data-i18n="f5.t">CVE motoru</h3><p data-i18n="f5.d">NVD, MSRC, KEV ve EPSS ile eşleşme; 0-100 risk skoru, zamanlanmış raporlar.</p></article>
+      <article><span class="num" data-i18n="f6.n">06 / Kontrol</span><h3 data-i18n="f6.t">Kademeli ve pencereli</h3><p data-i18n="f6.d">Pilot halka, başarı eşiği, bakım penceresi, saat bazlı hız sınırı ve yeniden deneme.</p></article>
+      <article><span class="num" data-i18n="f7.n">07 / Erişim</span><h3 data-i18n="f7.t">Active Directory ve roller</h3><p data-i18n="f7.d">LDAPS girişi, OU kapsamı, dört göz onayı ve değiştirilemez denetim kaydı.</p></article>
+      <article><span class="num" data-i18n="f8.n">08 / Ölçek</span><h3 data-i18n="f8.t">Relay ve bildirimler</h3><p data-i18n="f8.d">Şube önbelleği, saniyeler içinde başlayan işler, Teams, Slack ve e-posta.</p></article>
     </div>
   </section>
 
@@ -85,6 +87,10 @@
       <p class="muted" data-i18n="screens.lead">Görüntüler seçtiğiniz tema ve dile geçer. Büyütmek için tıklayın.</p>
     </div>
     <div class="gallery">
+      <figure><button class="shot" type="button" data-shot="remediation"><img alt="" data-i18n-alt="shots.remediation" width="1440" height="900" loading="lazy"></button><figcaption data-i18n="shots.remediation">İyileştirme · açıkları kapatacak güncellemeler</figcaption></figure>
+      <figure><button class="shot" type="button" data-shot="catalog"><img alt="" data-i18n-alt="shots.catalog" width="1440" height="900" loading="lazy"></button><figcaption data-i18n="shots.catalog">Hazır paketler · ara, kur</figcaption></figure>
+      <figure><button class="shot" type="button" data-shot="terminal"><img alt="" data-i18n-alt="shots.terminal" width="1440" height="900" loading="lazy"></button><figcaption data-i18n="shots.terminal">Canlı terminal · tarayıcıda gerçek kabuk</figcaption></figure>
+      <figure><button class="shot" type="button" data-shot="agent"><img alt="" data-i18n-alt="shots.agent" width="1440" height="900" loading="lazy"></button><figcaption data-i18n="shots.agent">Ajan kurulumu · tek dosya</figcaption></figure>
       <figure><button class="shot" type="button" data-shot="patches"><img alt="" data-i18n-alt="shots.patches" width="1440" height="900" loading="lazy"></button><figcaption data-i18n="shots.patches">Yamalar · filo genelinde eksik güncellemeler</figcaption></figure>
       <figure><button class="shot" type="button" data-shot="rollout"><img alt="" data-i18n-alt="shots.rollout" width="1440" height="900" loading="lazy"></button><figcaption data-i18n="shots.rollout">Kademeli yama dağıtımı · aşama durumu</figcaption></figure>
       <figure><button class="shot" type="button" data-shot="vulnerabilities"><img alt="" data-i18n-alt="shots.vulns" width="1440" height="900" loading="lazy"></button><figcaption data-i18n="shots.vulns">Güvenlik açıkları · riske göre sıralı</figcaption></figure>
@@ -100,7 +106,7 @@
     <div class="flow">
       <div><span data-i18n="arch.c1">Uç nokta</span><h3 data-i18n="arch.agent">BerOps ajanı</h3><p data-i18n="arch.agentD">Envanter · Yama kurulumu · İmza doğrulama</p></div>
       <strong class="arrow">mTLS 52311 →</strong>
-      <div class="central"><span data-i18n="arch.c2">Kurum sunucusu</span><h3>BerOps Server</h3><p data-i18n="arch.serverD">Konsol · Ajan API · CVE motoru</p><div class="services"><span>PostgreSQL</span><span data-i18n="arch.relay">Relay</span><span>LDAPS</span></div></div>
+      <div class="central"><span data-i18n="arch.c2">Kurum sunucusu</span><h3>BerOps Server</h3><p data-i18n="arch.serverD">Konsol · CVE motoru · Paket hazırlama</p><div class="services"><span>PostgreSQL</span><span data-i18n="arch.relay">Relay</span><span>LDAPS</span></div></div>
       <strong class="arrow">← HTTPS 8443</strong>
       <div><span data-i18n="arch.c3">Operatör</span><h3 data-i18n="arch.console">Web konsolu</h3><p data-i18n="arch.consoleD">Yerel hesap / AD · Onay · Raporlar</p></div>
     </div>
@@ -117,19 +123,19 @@
         <li><b data-i18n="s1.t">İndirin</b><span data-i18n="s1.d">BerOps-Server-x64.msi dosyasını Windows Server'da çalıştırın (Linux için Docker Compose).</span></li>
         <li><b data-i18n="s2.t">İleri</b><span data-i18n="s2.d">PostgreSQL adresi, sunucu adı ve ilk yönetici hesabı.</span></li>
         <li><b data-i18n="s3.t">Kur</b><span data-i18n="s3.d">Servis, sertifikalar, güvenlik duvarı ve veritabanı hazırlanır.</span></li>
-        <li><b data-i18n="s4.t">Bitir</b><span data-i18n="s4.d">Konsolda "Ajan indir" sayfasından kurulum komutunu kopyalayın.</span></li>
+        <li><b data-i18n="s4.t">Bitir</b><span data-i18n="s4.d">Konsolda "Ajan kur" sayfasından MSI veya PKG'yi indirin, makinelerde çalıştırın.</span></li>
       </ol>
-      <pre class="cmd"><code>msiexec /i BerOps-Agent-x64.msi /qn ^
-  SERVER=https://ber.ornek.local:52311 ^
-  REGKEY=berreg_… CAHASH=sha256:…</code></pre>
+      <pre class="cmd"><code>:: Windows — konsoldan inen dosya
+msiexec /i BerOps-Agent-x64.msi /qn
+
+# macOS
+sudo installer -pkg BerOps-Agent.pkg -target /</code></pre>
     </div>
     <div class="downloads">
       <a class="button" href="https://github.com/BerkayAtag/BerOps/releases/latest/download/BerOps-Server-x64.msi">BerOps-Server-x64.msi <span aria-hidden="true">↓</span></a>
-      <a class="button secondary" href="https://github.com/BerkayAtag/BerOps/releases/latest/download/BerOps-Agent-x64.msi">BerOps-Agent-x64.msi <span aria-hidden="true">↓</span></a>
-      <a class="button secondary" href="https://github.com/BerkayAtag/BerOps/releases/latest/download/BerOps-Agent.pkg">BerOps-Agent.pkg (macOS) <span aria-hidden="true">↓</span></a>
       <a class="link" href="https://github.com/BerkayAtag/BerOps/releases/latest" data-i18n="install.notes">Tüm dosyalar ve SHA256 →</a>
     </div>
-    <p class="note" data-i18n="install.note">Paketler imzasızdır; Programlar ve Özellikler'de yayımcı Berkay Atağ görünür. PostgreSQL 15+ gerekir.</p>
+    <p class="note" data-i18n="install.note">Ajan dosyalarını konsoldan indirin; sunucu adresi ve anahtar içindedir. Paketler imzasızdır; Programlar ve Özellikler'de yayımcı Berkay Atağ görünür. PostgreSQL 15+ gerekir.</p>
   </section>
 </main>
 

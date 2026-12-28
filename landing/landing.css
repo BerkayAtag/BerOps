@@ -72,7 +72,7 @@ figcaption { margin-top: 10px; font-size: 12.5px; color: var(--ber-text-muted); 
 .section { padding: 70px 28px; border-top: 1px solid var(--ber-border); }
 .section-head { max-width: 720px; margin-bottom: 40px; }
 .section-head .muted { margin: 14px 0 0; }
-.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
 .features article { padding: 24px; border: 1px solid var(--ber-border); border-radius: 14px; background: var(--ber-surface); }
 .features p { margin: 0; font-size: 15px; color: var(--ber-text-muted); }
 .num { font-size: 13px; font-weight: 700; color: var(--ber-primary-text); }

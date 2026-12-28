@@ -130,7 +130,8 @@
     }
   },
   "home": {
-    "title": "Gösterge Paneli",
+    "remediate": "Açıkları kapat",
+    "title": "Genel bakış",
     "welcome": "Hoş geldiniz, {{name}}",
     "readonlyNotice": "Salt okunur yetkiyle oturum açtınız. Tüm ekranları görebilirsiniz ancak değişiklik yapamazsınız.",
     "stats": {

@@ -40,7 +40,12 @@ function RiskSection() {
 
   return (
     <>
-      <h2 className="section-title">{t("home.riskTitle")}</h2>
+      <div className="title-row">
+        <h2 className="section-title">{t("home.riskTitle")}</h2>
+        <Link to="/iyilestirme" className="btn btn-primary btn-sm">
+          {t("home.remediate")}
+        </Link>
+      </div>
       <section className="stat-grid" aria-live="polite">
         {stats.map((st) => (
           <Link key={st.key} to={st.to} className={`stat-card tone-${st.tone}`}>

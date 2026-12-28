@@ -43,8 +43,27 @@ jobs:
           name: console-dist
           path: console/dist
 
+  # Güncel hazır paket kataloğu ikili dosyaya gömülür; internete kapalı sunucular da bununla başlar.
+  katalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: winget-pkgs
+        run: git clone --quiet --depth 1 --no-checkout https://github.com/microsoft/winget-pkgs "$RUNNER_TEMP/winget-pkgs"
+      - name: Katalog
+        run: |
+          go run ./server/cmd/berops-katalog -winget "$RUNNER_TEMP/winget-pkgs" \
+            -casks https://formulae.brew.sh/api/cask.json -min-windows 7000 -min-macos 2500 -o katalog.json.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: katalog
+          path: katalog.json.gz
+
   archives:
-    needs: [meta, console]
+    needs: [meta, console, katalog, windows, macos]
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.meta.outputs.version }}
@@ -57,6 +76,18 @@ jobs:
         with:
           name: console-dist
           path: console/dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: katalog
+          path: server/internal/catalog/data
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: paketler
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos
+          path: paketler
       - name: Sunucu ve relay arşivleri
         env:
           CGO_ENABLED: "0"
@@ -69,6 +100,8 @@ jobs:
             mkdir -p "$d"
             GOOS=$os GOARCH=$arch go build -trimpath -ldflags "$LD" -o "$d/berops-server" ./server/cmd/berops-server
             cp -r console/dist "$d/console"
+            mkdir -p "$d/agents"
+            cp paketler/BerOps-Agent-x64.msi paketler/BerOps-Agent.pkg "$d/agents/"
             cp LICENSE NOTICE "$d/"
             cp docs/kurulum-sunucu.md "$d/KURULUM.md"
             tar -C work -czf "out/$(basename "$d").tar.gz" "$(basename "$d")"
@@ -89,7 +122,7 @@ jobs:
           path: out/*
 
   windows:
-    needs: [meta, console]
+    needs: [meta, console, katalog, macos]
     runs-on: windows-latest
     env:
       VERSION: ${{ needs.meta.outputs.version }}
@@ -104,6 +137,14 @@ jobs:
         with:
           name: console-dist
           path: console/dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: katalog
+          path: server/internal/catalog/data
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos
+          path: mac
       - name: İkili dosyalar
         shell: pwsh
         env:
@@ -130,7 +171,7 @@ jobs:
           "signed=true" >> $env:GITHUB_OUTPUT
       - name: MSI paketleri
         shell: pwsh
-        run: ./installers/windows/build.ps1 -Version $env:VERSION -AgentExe dist/berops-agent.exe -ServerExe dist/berops-server.exe -ConsoleDir console/dist -OutDir out
+        run: ./installers/windows/build.ps1 -Version $env:VERSION -AgentExe dist/berops-agent.exe -ServerExe dist/berops-server.exe -ConsoleDir console/dist -MacAgentPkg mac/BerOps-Agent.pkg -OutDir out
       - name: MSI imzalama
         if: steps.sign.outputs.signed == 'true'
         shell: pwsh
@@ -209,13 +250,27 @@ jobs:
           path: out/*
 
   docker:
-    needs: meta
+    needs: [meta, katalog, windows, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: katalog
+          path: server/internal/catalog/data
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: paketler
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos
+          path: paketler
+      - name: Ajan paketleri
+        run: cp paketler/BerOps-Agent-x64.msi paketler/BerOps-Agent.pkg deploy/agents/
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
@@ -270,8 +325,8 @@ jobs:
             echo "| \`BerOps-Server-x64.msi\` | **Sunucu kurulumu** (Windows Server, sihirbazlı) |"
             echo "| \`berops-server-$VERSION-linux-*.tar.gz\` | Sunucu (Linux) + konsol |"
             echo "| \`ghcr.io/berkayatag/berops-server:$VERSION\` | Sunucu Docker imajı (\`deploy/docker-compose.yml\`) |"
-            echo "| \`BerOps-Agent-x64.msi\` | Windows ajanı (sessiz kurulum: \`SERVER\`, \`REGKEY\`, \`CAHASH\`) |"
-            echo "| \`BerOps-Agent.pkg\` | macOS ajanı (Intel + Apple Silicon) |"
+            echo "| \`BerOps-Agent-x64.msi\` | Windows ajanı, genel paket (konsoldaki **Makineler > Ajan kurulumu** sayfasından inen dosya parametre istemez) |"
+            echo "| \`BerOps-Agent.pkg\` | macOS ajanı, genel paket (Intel + Apple Silicon; konsoldan inen dosya parametre istemez) |"
             echo "| \`pppc-berops-agent.mobileconfig\` | macOS Tam Disk Erişimi örnek MDM profili |"
             echo "| \`berops-relay-$VERSION-*\` | Şube relay'i |"
             echo "| \`SHA256SUMS.txt\` | SHA-256 özetleri |"

@@ -4,9 +4,20 @@ macOS ajanı `io.github.berkayatag.berops.agent` etiketli bir `launchd` daemon'�
 
 **Desteklenen sürümler:** macOS 12 veya üstü.
 
-## Tek makineye kurulum
+## Kurulum
 
-Konsoldaki **Ajan indir** sayfası komutu hazırlar:
+1. Konsolda **Makineler → Ajan kur** sayfasını açın, **macOS için indir (PKG)** düğmesine basın.
+2. İnen dosyayı Mac'te açıp kurulumu tamamlayın. Başka bir şey girmeniz gerekmez.
+
+Dosya sunucu adresini, kayıt anahtarını ve CA parmak izini içinde taşır. Terminalden veya betikle:
+
+```bash
+sudo installer -pkg BerOps-Agent.pkg -target /
+```
+
+> Paket imzasızsa Gatekeeper çift tıklamada uyarır. Yukarıdaki komutu kullanın ya da **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç** deyin. Dosya bir kayıt anahtarı taşır; parola gibi koruyun.
+
+### Parametreli kurulum (genel paket)
 
 ```bash
 sudo installer -pkg BerOps-Agent.pkg -target / && \
@@ -16,6 +27,8 @@ sudo /usr/local/bin/berops-agent configure -server "https://ber.ornek.local:5231
 Paket kurulunca daemon başlar ve yapılandırma bekler. `configure` komutu yapılandırmayı yazdıktan sonra en geç 30 saniye içinde kayıt yapılır.
 
 ## MDM ile dağıtım
+
+Konsoldan inen paketi MDM'e yükleyip dağıtabilirsiniz; 2. adım gerekmez. MDM'iniz imzalı paket istiyorsa genel paketi aşağıdaki gibi yapılandırın:
 
 1. **Paketi dağıtın.** Jamf, Intune, Kandji veya benzeri bir MDM ile `.pkg` dosyasını dağıtın. Üretim ortamında Developer ID ile imzalanmış ve notarize edilmiş paket kullanın (bkz. [İmzalama](#imzalama)).
 2. **Yapılandırmayı verin.** Bir "Özel ayarlar / Custom Settings" yükü ile `io.github.berkayatag.berops.agent` tercih alanına şu anahtarları ekleyin. Kurulum betiği bunları `/Library/Managed Preferences/` altından okuyup ajanı yapılandırır.
@@ -43,7 +56,7 @@ Paket kurulunca daemon başlar ve yapılandırma bekler. `configure` komutu yap�
 
 ## Güncelleme ve kaldırma
 
-- **Konsoldan güncelleme (1.3 ve üstü ajanlar):** Yeni `BerOps-Agent.pkg` dosyasını paket kütüphanesine yükleyin, ardından **Yeni aksiyon → Ajan güncellemesi** ile gönderin. Ajan paketi ayrı, tek seferlik bir launchd işiyle kurar ve yeniden başlar; sonucu yeni sürüm bildirir. `agents.manage` izni gerekir.
+- **Konsoldan güncelleme (1.3 ve üstü ajanlar):** Sunucuyu yükselttikten sonra **Makineler** listesinde makineleri seçip **Ajanı güncelle** deyin; güncel paketi sunucu kütüphaneye kendisi ekler. Ajan paketi ayrı, tek seferlik bir launchd işiyle kurar ve yeniden başlar; sonucu yeni sürüm bildirir. `agents.manage` izni gerekir.
 - **Elle güncelleme:** Yeni paketi kurun. Kimlik korunur.
 - **Kaldırma:** `sudo /usr/local/bin/berops-agent-uninstall`. Daemon durdurulur; program, launchd tanımı, veri klasörü ve paket kaydı (`pkgutil --forget`) silinir.
 - **Kaldırma koruması açıksa:** `sudo /usr/local/bin/berops-agent-uninstall -code <kod>`. Kodun süreç listesinde görünmemesi için `sudo BEROPS_UNINSTALL_CODE=<kod> /usr/local/bin/berops-agent-uninstall` de kullanılabilir. Kod yanlışsa hiçbir şey silinmez.

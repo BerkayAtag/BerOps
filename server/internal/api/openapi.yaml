@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: BerOps API
-  version: 1.3.0
+  version: 1.4.0
   description: |
     BerOps konsol ve ajan API'si.
 
@@ -29,6 +29,9 @@ tags:
   - name: Zafiyetler
   - name: Raporlar
   - name: Paketler
+  - name: Katalog
+  - name: İyileştirme
+  - name: Uzaktan yönetim
   - name: Aksiyonlar
   - name: Kullanıcılar
   - name: Ayarlar
@@ -1104,7 +1107,7 @@ paths:
   /api/v1/machines/{id}/remote/settings:
     put:
       tags: [Makineler]
-      summary: Makinede açık özellikler (performance, services, registry_read, registry_write)
+      summary: Makinede açık özellikler (terminal, performance, services, registry_read, registry_write)
       security: [{ session: [] }]
       x-ber-permission: remote.settings
       parameters: [{ $ref: "#/components/parameters/ID" }, { $ref: "#/components/parameters/CSRF" }]
@@ -1381,6 +1384,222 @@ paths:
         "200": { description: "items: name, dns_host_name, dn, ou, operating_system, last_logon, disabled, machine_id" }
         "409": { description: AD entegrasyonu etkin değil }
         "502": { description: AD'ye ulaşılamadı }
+  /api/v1/machines/{id}/terminal:
+    post:
+      tags: [Uzaktan yönetim]
+      summary: "Canlı terminal aç: shell (cmd, powershell, zsh, sh), cols, rows"
+      security: [{ session: [] }]
+      x-ber-permission: "remote.terminal"
+      parameters:
+        - { $ref: "#/components/parameters/ID" }
+        - { $ref: "#/components/parameters/CSRF" }
+      responses:
+        "201": { description: "id" }
+        "409": { description: "Terminal kapalı, ajan çevrimdışı veya sürümü eski" }
+  /api/v1/machines/{id}/terminal/{sid}/output:
+    get:
+      tags: [Uzaktan yönetim]
+      summary: "Çıktıyı uzun yoklamayla oku (≤25 sn)"
+      security: [{ session: [] }]
+      x-ber-permission: "remote.terminal"
+      parameters:
+        - { $ref: "#/components/parameters/ID" }
+        - { name: sid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: after, in: query, schema: { type: integer } }
+        - { name: state, in: query, schema: { type: string } }
+      responses:
+        "200": { description: "state, data (base64), offset, exit_code, error" }
+        "404": { description: "Oturum yok" }
+  /api/v1/machines/{id}/terminal/{sid}/input:
+    post:
+      tags: [Uzaktan yönetim]
+      summary: "Tuş gönder: data (base64)"
+      security: [{ session: [] }]
+      x-ber-permission: "remote.terminal"
+      parameters:
+        - { $ref: "#/components/parameters/ID" }
+        - { name: sid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/CSRF" }
+      responses:
+        "204": { description: "Kuyruğa alındı" }
+        "404": { description: "Oturum yok" }
+  /api/v1/machines/{id}/terminal/{sid}/resize:
+    post:
+      tags: [Uzaktan yönetim]
+      summary: "Pencere boyutu: cols, rows"
+      security: [{ session: [] }]
+      x-ber-permission: "remote.terminal"
+      parameters:
+        - { $ref: "#/components/parameters/ID" }
+        - { name: sid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/CSRF" }
+      responses:
+        "204": { description: "Uygulandı" }
+  /api/v1/machines/{id}/terminal/{sid}:
+    delete:
+      tags: [Uzaktan yönetim]
+      summary: "Oturumu kapat"
+      security: [{ session: [] }]
+      x-ber-permission: "remote.terminal"
+      parameters:
+        - { $ref: "#/components/parameters/ID" }
+        - { name: sid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/CSRF" }
+      responses:
+        "204": { description: "Kapatıldı" }
+  /api/v1/terminal-sessions:
+    get:
+      tags: [Uzaktan yönetim]
+      summary: "Terminal oturum kayıtları"
+      security: [{ session: [] }]
+      x-ber-permission: "remote.terminal"
+      parameters:
+        - { name: machine_id, in: query, schema: { type: string } }
+      responses:
+        "200": { description: "items" }
+  /api/v1/terminal-sessions/{sid}/transcript:
+    get:
+      tags: [Uzaktan yönetim]
+      summary: "Oturumun ekran çıktısı (düz metin)"
+      security: [{ session: [] }]
+      x-ber-permission: "remote.terminal"
+      parameters:
+        - { name: sid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: "Metin dosyası" }
+        "404": { description: "Kayıt yok" }
+  /api/v1/agent-installers:
+    post:
+      tags: [Ajan]
+      summary: "Bağlantı bilgisi gömülü ajan paketi: platform, hostname, require_approval, expires_in_days, max_uses"
+      security: [{ session: [] }]
+      x-ber-permission: "regkeys.manage"
+      parameters:
+        - { $ref: "#/components/parameters/CSRF" }
+      responses:
+        "200": { description: "MSI veya PKG dosyası" }
+        "400": { description: "Geçersiz değer" }
+  /api/v1/agent-installers/library:
+    post:
+      tags: [Ajan]
+      summary: "Sunucunun sürümündeki ajan paketini kütüphaneye ekle: platform"
+      security: [{ session: [] }]
+      x-ber-permission: "agents.manage"
+      parameters:
+        - { $ref: "#/components/parameters/CSRF" }
+      responses:
+        "200": { description: "Paket zaten kütüphanede" }
+        "201": { description: "Eklendi" }
+  /api/v1/catalog:
+    get:
+      tags: [Katalog]
+      summary: "Hazır paketler"
+      security: [{ session: [] }]
+      x-ber-permission: "packages.read"
+      parameters:
+        - { name: platform, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer } }
+        - { name: page_size, in: query, schema: { type: integer } }
+      responses:
+        "200": { description: "items, total, page, page_size" }
+  /api/v1/catalog/status:
+    get:
+      tags: [Katalog]
+      summary: "Katalog sürümü, kayıt sayıları ve son eşitleme"
+      security: [{ session: [] }]
+      x-ber-permission: "packages.read"
+      responses:
+        "200": { description: "Durum" }
+  /api/v1/catalog/sync:
+    post:
+      tags: [Katalog]
+      summary: "Kataloğu şimdi yenile"
+      security: [{ session: [] }]
+      x-ber-permission: "settings.write"
+      parameters:
+        - { $ref: "#/components/parameters/CSRF" }
+      responses:
+        "202": { description: "Eşitleme başlatıldı" }
+  /api/v1/catalog/prepare:
+    post:
+      tags: [Katalog]
+      summary: "Paketleri kütüphaneye hazırla: ids"
+      security: [{ session: [] }]
+      x-ber-permission: "packages.upload"
+      parameters:
+        - { $ref: "#/components/parameters/CSRF" }
+      responses:
+        "202": { description: "Hazırlama kuyruğa alındı" }
+  /api/v1/catalog/deploy:
+    post:
+      tags: [Katalog]
+      summary: "Hazırla ve dağıt: id (winget:…, cask:…, msu:…), machine_ids, group_ids, all_machines, update, respect_windows, rollout"
+      security: [{ session: [] }]
+      x-ber-permission: "packages.upload ve actions.deploy_package (msu: için actions.deploy_patch)"
+      parameters:
+        - { $ref: "#/components/parameters/CSRF" }
+      responses:
+        "202": { description: "İstek alındı" }
+        "400": { description: "Geçersiz hedef" }
+        "403": { description: "İzin yok" }
+  /api/v1/remediation/needs:
+    get:
+      tags: [İyileştirme]
+      summary: "Eski uygulamalar ve eksik güncellemeler, önceliğe göre"
+      security: [{ session: [] }]
+      x-ber-permission: "reports.read"
+      responses:
+        "200": { description: "items" }
+  /api/v1/remediation/policies:
+    get:
+      tags: [İyileştirme]
+      summary: "Politikalar"
+      security: [{ session: [] }]
+      x-ber-permission: "reports.read"
+      responses:
+        "200": { description: "items" }
+    post:
+      tags: [İyileştirme]
+      summary: "Politika oluştur: name, enabled, rules"
+      security: [{ session: [] }]
+      x-ber-permission: "remediation.manage"
+      parameters:
+        - { $ref: "#/components/parameters/CSRF" }
+      responses:
+        "200": { description: "id" }
+        "400": { description: "Geçersiz kural" }
+  /api/v1/remediation/policies/{id}:
+    put:
+      tags: [İyileştirme]
+      summary: "Politikayı değiştir"
+      security: [{ session: [] }]
+      x-ber-permission: "remediation.manage"
+      parameters:
+        - { $ref: "#/components/parameters/ID" }
+        - { $ref: "#/components/parameters/CSRF" }
+      responses:
+        "200": { description: "id" }
+    delete:
+      tags: [İyileştirme]
+      summary: "Politikayı sil"
+      security: [{ session: [] }]
+      x-ber-permission: "remediation.manage"
+      parameters:
+        - { $ref: "#/components/parameters/ID" }
+        - { $ref: "#/components/parameters/CSRF" }
+      responses:
+        "204": { description: "Silindi" }
+  /api/v1/remediation/run:
+    post:
+      tags: [İyileştirme]
+      summary: "Açık politikaları şimdi çalıştır"
+      security: [{ session: [] }]
+      x-ber-permission: "remediation.manage"
+      parameters:
+        - { $ref: "#/components/parameters/CSRF" }
+      responses:
+        "202": { description: "Başlatıldı" }
   /agent/v1/enroll:
     post:
       tags: [Ajan]
@@ -1530,6 +1749,25 @@ paths:
         "200": { description: Dosya }
         "206": { description: Kısmi içerik }
         "404": { description: Bu makine için açık dağıtım yok }
+  /agent/v1/wake:
+    get:
+      tags: [Ajan]
+      summary: "Uyandırma: iş veya oturum olunca hemen döner (≤4 dk bekler)"
+      security: [{ agentCert: [] }]
+      responses:
+        "200": { description: "Heartbeat gönder" }
+        "204": { description: "Beklemede iş yok" }
+        "503": { description: "Uyandırma sınırı dolu" }
+  /agent/v1/remote/terminal/{sid}/output:
+    post:
+      tags: [Ajan]
+      summary: "Terminal çıktısı parçası: seq, data, closed, exit_code, error"
+      security: [{ agentCert: [] }]
+      parameters:
+        - { name: sid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: "Alındı" }
+        "404": { description: "Oturum yok; ajan kabuğu kapatır" }
   /agent/v1/remote/poll:
     get:
       tags: [Ajan]

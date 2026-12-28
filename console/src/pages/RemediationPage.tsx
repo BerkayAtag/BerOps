@@ -432,10 +432,13 @@ export function RemediationPage() {
                       </span>
                     </span>
                   </td>
-                  <td className="small">
+                  <td className="small version-cell">
                     {n.kind === "app" ? (
                       <>
-                        <span className="muted">{n.versions.join(", ")}</span> → <strong>{n.latest}</strong>
+                        <span className="muted" title={n.versions.join(", ")}>
+                          {n.versions.length > 1 ? `${n.versions[0]} – ${n.versions.at(-1)}` : n.versions[0]}
+                        </span>{" "}
+                        → <strong>{n.latest}</strong>
                       </>
                     ) : (
                       n.kb || "—"
@@ -456,7 +459,7 @@ export function RemediationPage() {
                       </span>
                     )}
                   </td>
-                  <td>
+                  <td className="note-cell">
                     {n.build && <BuildPill build={n.build} />}
                     {n.build?.status === "failed" && (
                       <span className="muted small block">{n.build.error}</span>
@@ -467,7 +470,7 @@ export function RemediationPage() {
                       </span>
                     )}
                   </td>
-                  <td>
+                  <td className="action-cell">
                     {canFix(n) && (
                       <button
                         type="button"

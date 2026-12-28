@@ -221,6 +221,26 @@ Ayrıntılar, risk formülü ve çevrimdışı mod: [cve.md](cve.md).
 
 Ayrıntılar: [uzaktan-yonetim.md](uzaktan-yonetim.md).
 
+### 5.4 Canlı terminal ve uyandırma (Aşama 12)
+
+```
+ ajan ──GET /agent/v1/wake (≤4 dk)──▶ bekler ◀── iş veya oturum oluşunca 200 → ajan hemen heartbeat gönderir
+ konsol ──POST …/terminal {shell}──▶ imzala → kuyruk ──▶ ajan: ConPTY / pty içinde kabuk
+ konsol ──POST …/input {data}─────▶ imzala → kuyruk ──▶ kabuğa yaz (geliş sırasıyla)
+ ajan ──POST /agent/v1/remote/terminal/{sid}/output {seq, data}──▶ sunucu ──▶ konsol (uzun yoklama)
+```
+
+Ajanda gelen port açılmaz; WebSocket kullanılmaz (vekil sunucularla uyum için). Parçalar sıra numarası taşır; kopan istek yinelenirse çıktı çoğalmaz.
+
+### 5.5 Katalog ve iyileştirme (Aşama 13)
+
+```
+ winget-pkgs + Homebrew Cask ─(GitHub Actions, günde 2)─▶ katalog.json.gz ─(12 saatte bir)─▶ sunucu
+ envanter × katalog ─▶ ihtiyaç listesi ─(politika veya "Düzelt")─▶ üreticiden indir → SHA-256 → kütüphane → imzalı aksiyon
+```
+
+Ayrıntılar: [katalog-ve-iyilestirme.md](katalog-ve-iyilestirme.md).
+
 ## 6. Veritabanı şeması
 
 Şema aşamalarla genişler. Her aşama yeni numaralı migration ekler (`server/internal/store/migrations/`).
@@ -324,12 +344,17 @@ Migration `000010`:
 - `actions.retry_count`, `actions.retry_delay_minutes`; `action_targets.attempts`, `action_targets.next_attempt_at` eklendi. Başarısız hedef `pending` durumuna döner ve `next_attempt_at` gelene kadar ajana verilmez. Sunucu işi `attempt` alanıyla yeniden imzalar; ajan günlüğünde anahtar `kimlik#deneme` olur.
 - `transfer_settings.total_kbps` ve `transfer_settings.profiles` (jsonb) eklendi.
 
-### Sonraki aşamalar (plan)
+### Aşama 12 — Canlı terminal
 
-| Konu | Not |
-|---|---|
-| Ajanın kendini güncellemesi | İmzalı ajan paketi ve aşamalı geçiş |
-| Kurcalama koruması | Kaldırma kodu, servis koruması |
+Migration `000012`: `machine_remote.terminal`, `remote_settings.terminal_all` ve `terminal_sessions` (oturum kaydı ve ekran çıktısı).
+
+### Aşama 13 — Katalog ve otomatik iyileştirme
+
+Migration `000013`:
+
+- `packages.catalog_id`, `catalog_variant`, `source_url`: paketin katalogdaki kaynağı.
+- `package_builds`: hazırlanma kuyruğu ve hata durumu. `deploy_requests`: paketi hazırlanınca aksiyona dönüşecek istekler.
+- `remediation_policies` ve `actions.remediation_id`.
 
 ## 7. Klasör yapısı
 

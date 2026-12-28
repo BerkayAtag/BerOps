@@ -130,6 +130,7 @@
     }
   },
   "home": {
+    "remediate": "Fix vulnerabilities",
     "title": "Dashboard",
     "welcome": "Welcome, {{name}}",
     "readonlyNotice": "You are signed in with read-only access. You can view every screen but cannot make changes.",
