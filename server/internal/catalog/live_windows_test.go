@@ -76,6 +76,12 @@ func TestLiveMSUpdate(t *testing.T) {
 				t.Fatal(err)
 			}
 			c := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script)
+			// PowerShell 7'den devralınan modül yolu Windows PowerShell'i bozar; ajan servisinde yoktur.
+			for _, kv := range os.Environ() {
+				if !strings.HasPrefix(strings.ToLower(kv), "psmodulepath=") {
+					c.Env = append(c.Env, kv)
+				}
+			}
 			out, _ := c.CombinedOutput()
 			return c.ProcessState.ExitCode(), string(out)
 		}
