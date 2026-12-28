@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/BerkayAtag/BerOps/server/internal/ad"
 	"github.com/BerkayAtag/BerOps/server/internal/auth"
+	"github.com/BerkayAtag/BerOps/server/internal/catalog"
 	"github.com/BerkayAtag/BerOps/server/internal/cve"
 	"github.com/BerkayAtag/BerOps/server/internal/store"
 	"github.com/BerkayAtag/BerOps/shared/protocol"
@@ -303,6 +305,9 @@ type packageDetail struct {
 // outdatedInstalls, paketin tespit kalıbına uyan ve sürümü paketten eski olan kurulumları bulur.
 func (s *Server) outdatedInstalls(r *http.Request, p *store.Package, scope []string) ([]store.AppInstall, int, error) {
 	out := []store.AppInstall{}
+	if e := s.catalog.index.Load().Get(p.CatalogID); p.CatalogID != "" && e != nil {
+		return s.outdatedForEntry(r, e, p.Version, scope)
+	}
 	if p.DetectName == "" {
 		return out, 0, nil
 	}
@@ -345,6 +350,40 @@ func (s *Server) outdatedInstalls(r *http.Request, p *store.Package, scope []str
 		a := newest[id]
 		if cve.CompareVersions(cve.NormalizeVersion(a.Version), pv) < 0 {
 			out = append(out, a)
+		} else {
+			upToDate++
+		}
+	}
+	return out, upToDate, nil
+}
+
+// outdatedForEntry, katalogdan hazırlanan paket için aynı listeyi katalog eşleştirmesiyle bulur.
+func (s *Server) outdatedForEntry(r *http.Request, e *catalog.Entry, version string, scope []string) ([]store.AppInstall, int, error) {
+	out, upToDate := []store.AppInstall{}, 0
+	groups, err := s.store.AppGroups(r.Context(), scope)
+	if err != nil {
+		return nil, 0, err
+	}
+	ix := s.catalog.index.Load()
+	var names []string
+	for _, g := range groups {
+		if m := ix.Match(catalog.Installed{Platform: g.Platform, Name: g.Name, Version: g.Version, Publisher: g.Publisher,
+			Identifier: g.Identifier, Source: g.Source}); m == e && !g.User && !slices.Contains(names, g.Name) {
+			names = append(names, g.Name)
+		}
+	}
+	list, err := s.store.AppInstances(r.Context(), e.Platform, names, scope)
+	if err != nil {
+		return nil, 0, err
+	}
+	seen := map[string]bool{}
+	for _, a := range list {
+		if seen[a.MachineID] {
+			continue
+		}
+		seen[a.MachineID] = true
+		if cve.CompareVersions(cve.NormalizeVersion(a.Version), cve.NormalizeVersion(version)) < 0 && e.Outdated(a.Version) {
+			out = append(out, store.AppInstall{MachineID: a.MachineID, Hostname: a.Hostname, Name: a.Name, Version: a.Version})
 		} else {
 			upToDate++
 		}
@@ -682,10 +721,7 @@ func (s *Server) handleCreateAction(w http.ResponseWriter, r *http.Request, sess
 				return
 			}
 		}
-		job.Package = &protocol.JobPackage{
-			ID: pkg.ID, Name: pkg.Name, Version: pkg.Version, FileName: pkg.FileName, Size: pkg.FileSize,
-			SHA256: pkg.FileSHA256, Installer: pkg.Installer,
-		}
+		packageJob(&job, pkg)
 		if req.Kind == protocol.JobUpdateAgent {
 			// Ajan kendi yükleyicisini bilir: komut gönderilmez, yalnızca MSI (Windows) / PKG (macOS) kabul edilir.
 			if pkg.Installer != protocol.AgentUpdateInstaller(pkg.Platform) {
@@ -705,15 +741,11 @@ func (s *Server) handleCreateAction(w http.ResponseWriter, r *http.Request, sess
 						"kurulum paketiyle (GPO/MDM veya elle) yükseltin", old))
 				return
 			}
-			job.SuccessCodes = []int{0, 3010, 1641}
+			job.Shell, job.Command, job.SuccessCodes = "", "", []int{0, 3010, 1641}
 			if req.Name == "" {
 				req.Name = "Ajan güncellemesi: " + pkg.Name + " " + pkg.Version
 			}
 			break
-		}
-		job.Shell, job.Command = pkg.Shell, pkg.InstallCommand
-		for _, c := range pkg.SuccessCodes {
-			job.SuccessCodes = append(job.SuccessCodes, int(c))
 		}
 		if req.Name == "" {
 			req.Name = pkg.Name + " " + pkg.Version
@@ -780,65 +812,129 @@ func (s *Server) handleCreateAction(w http.ResponseWriter, r *http.Request, sess
 		}
 	}
 
-	actionID, err := newUUID()
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, codeInternal, "Sunucu hatası")
-		return
-	}
-	job.ID = actionID
-	stages := assignStages(actionID, ids, req.Rollout)
-	targets := make([]store.NewTarget, 0, len(ids))
-	for _, id := range ids {
-		job.MachineID = id
-		sj, err := protocol.SignJob(s.signKey, job)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, codeInternal, "Sunucu hatası")
-			return
-		}
-		targets = append(targets, store.NewTarget{MachineID: id, Payload: sj.Payload, Signature: sj.Signature, Stage: stages[id]})
-	}
 	status := store.ActionActive
 	if req.Kind == protocol.JobRunCommand && set.CommandApproval {
 		status = store.ActionPendingApproval
 	}
-
-	// Kritik aksiyon: denetim kaydı yazılamazsa aksiyon oluşturulmaz (fail-closed).
-	entry := store.AuditEntry{
-		ActorType: store.ActorUser, ActorID: sess.User.ID, ActorName: sess.User.Username, Action: "action.create",
-		TargetType: "action", TargetID: actionID, Result: store.ResultSuccess, SourceIP: clientIP(r), OccurredAt: now,
-		Params: map[string]any{
-			"kind": req.Kind, "name": req.Name, "package_id": req.PackageID, "shell": job.Shell, "command": job.Command,
-			"machine_ids": ids, "timeout_seconds": req.TimeoutSeconds, "bandwidth_kbps": req.BandwidthKbps, "status": status,
-			"respect_windows": req.RespectWindows, "rollout": req.Rollout, "group_ids": req.GroupIDs,
-			"all_machines": req.AllMachines, "retry_count": req.RetryCount, "retry_delay_minutes": req.RetryDelayMinutes,
-			"not_before": req.NotBefore,
-		},
-	}
-	if err := s.store.AppendAudit(r.Context(), entry); err != nil {
-		s.log.Error("aksiyon denetim kaydı yazılamadı; aksiyon reddedildi", "hata", err)
+	a, err := s.submitAction(r.Context(), actionDraft{
+		Actor: actor{Type: store.ActorUser, ID: sess.User.ID, Name: sess.User.Username, IP: clientIP(r)},
+		Name:  req.Name, Job: job, PackageID: req.PackageID, MachineIDs: ids, BandwidthKbps: req.BandwidthKbps, Status: status,
+		RespectWindows: req.RespectWindows, Rollout: req.Rollout, NotBefore: req.NotBefore,
+		RetryCount: req.RetryCount, RetryDelayMinutes: req.RetryDelayMinutes,
+		Audit: map[string]any{"group_ids": req.GroupIDs, "all_machines": req.AllMachines},
+	})
+	if errors.Is(err, errAuditUnavailable) {
 		writeError(w, http.StatusServiceUnavailable, codeInternal, "Denetim kaydı yazılamadığı için aksiyon oluşturulmadı")
 		return
 	}
-	err = s.store.CreateAction(r.Context(), store.NewAction{
-		ID: actionID, Name: req.Name, Kind: req.Kind, PackageID: req.PackageID, Shell: job.Shell, Command: job.Command,
-		TimeoutSeconds: job.TimeoutSeconds, BandwidthKbps: req.BandwidthKbps, Status: status, CreatedBy: sess.User.ID,
-		CreatedByName: sess.User.Username, CreatedAt: now, ExpiresAt: job.ExpiresAt, Targets: targets,
-		RespectWindows: req.RespectWindows, Rollout: req.Rollout, Patches: job.Patches, NotBefore: req.NotBefore,
-		RetryCount: req.RetryCount, RetryDelayMinutes: req.RetryDelayMinutes,
-	})
-	if err != nil {
-		s.log.Error("aksiyon kaydedilemedi", "hata", err)
-		entry.Action, entry.Result, entry.Detail = "action.create", store.ResultFailure, "veritabanı hatası"
-		s.audit(r.Context(), entry)
-		writeError(w, http.StatusInternalServerError, codeInternal, "Sunucu hatası")
-		return
-	}
-	a, err := s.store.GetAction(r.Context(), actionID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, codeInternal, "Sunucu hatası")
 		return
 	}
 	writeJSON(w, http.StatusCreated, a)
+}
+
+// actor, aksiyonu oluşturan kullanıcı veya sistem bileşenidir.
+type actor struct{ Type, ID, Name, IP string }
+
+// actionDraft, doğrulanmış ve imzalanmaya hazır aksiyondur.
+type actionDraft struct {
+	Actor             actor
+	Name              string
+	Job               protocol.Job // Kind, komut, paket ve süreler; ID ve MachineID burada atanır
+	PackageID         string
+	MachineIDs        []string
+	BandwidthKbps     int
+	Status            string
+	RespectWindows    bool
+	Rollout           *store.Rollout
+	NotBefore         *time.Time
+	RetryCount        int
+	RetryDelayMinutes int
+	RemediationID     string
+	Audit             map[string]any // denetim kaydına eklenecek alanlar
+}
+
+var errAuditUnavailable = errors.New("denetim kaydı yazılamadı")
+
+// submitAction, işi her hedef için imzalar, denetim kaydını yazar ve aksiyonu oluşturur.
+// Hedefler bekliyorsa uyandırılır.
+func (s *Server) submitAction(ctx context.Context, d actionDraft) (*store.Action, error) {
+	actionID, err := newUUID()
+	if err != nil {
+		return nil, err
+	}
+	now, job := s.now(), d.Job
+	job.ID = actionID
+	stages := assignStages(actionID, d.MachineIDs, d.Rollout)
+	targets := make([]store.NewTarget, 0, len(d.MachineIDs))
+	first := make([]string, 0, len(d.MachineIDs))
+	for _, id := range d.MachineIDs {
+		job.MachineID = id
+		sj, err := protocol.SignJob(s.signKey, job)
+		if err != nil {
+			return nil, err
+		}
+		targets = append(targets, store.NewTarget{MachineID: id, Payload: sj.Payload, Signature: sj.Signature, Stage: stages[id]})
+		if stages[id] == 0 {
+			first = append(first, id)
+		}
+	}
+	// Kritik aksiyon: denetim kaydı yazılamazsa aksiyon oluşturulmaz (fail-closed).
+	entry := store.AuditEntry{
+		ActorType: d.Actor.Type, ActorID: d.Actor.ID, ActorName: d.Actor.Name, Action: "action.create",
+		TargetType: "action", TargetID: actionID, Result: store.ResultSuccess, SourceIP: d.Actor.IP, OccurredAt: now,
+		Params: map[string]any{
+			"kind": job.Kind, "name": d.Name, "package_id": d.PackageID, "shell": job.Shell, "command": job.Command,
+			"machine_ids": d.MachineIDs, "timeout_seconds": job.TimeoutSeconds, "bandwidth_kbps": d.BandwidthKbps, "status": d.Status,
+			"respect_windows": d.RespectWindows, "rollout": d.Rollout, "retry_count": d.RetryCount,
+			"retry_delay_minutes": d.RetryDelayMinutes, "not_before": d.NotBefore,
+		},
+	}
+	for k, v := range d.Audit {
+		entry.Params[k] = v
+	}
+	if err := s.store.AppendAudit(ctx, entry); err != nil {
+		s.log.Error("aksiyon denetim kaydı yazılamadı; aksiyon reddedildi", "hata", err)
+		return nil, errAuditUnavailable
+	}
+	err = s.store.CreateAction(ctx, store.NewAction{
+		ID: actionID, Name: d.Name, Kind: job.Kind, PackageID: d.PackageID, Shell: job.Shell, Command: job.Command,
+		TimeoutSeconds: job.TimeoutSeconds, BandwidthKbps: d.BandwidthKbps, Status: d.Status, CreatedBy: d.Actor.ID,
+		CreatedByName: d.Actor.Name, CreatedAt: now, ExpiresAt: job.ExpiresAt, Targets: targets,
+		RespectWindows: d.RespectWindows, Rollout: d.Rollout, Patches: job.Patches, NotBefore: d.NotBefore,
+		RetryCount: d.RetryCount, RetryDelayMinutes: d.RetryDelayMinutes, RemediationID: d.RemediationID,
+	})
+	if err != nil {
+		s.log.Error("aksiyon kaydedilemedi", "hata", err)
+		entry.Result, entry.Detail = store.ResultFailure, "veritabanı hatası"
+		s.audit(ctx, entry)
+		return nil, err
+	}
+	if d.Status == store.ActionActive && d.NotBefore == nil {
+		s.wake.signal(first...)
+	}
+	return s.store.GetAction(ctx, actionID)
+}
+
+// packageJob, paketin dağıtım işine karşılık gelen alanlarını doldurur.
+func packageJob(job *protocol.Job, pkg *store.Package) {
+	job.Package = &protocol.JobPackage{
+		ID: pkg.ID, Name: pkg.Name, Version: pkg.Version, FileName: pkg.FileName, Size: pkg.FileSize,
+		SHA256: pkg.FileSHA256, Installer: pkg.Installer,
+	}
+	job.Shell, job.Command = pkg.Shell, pkg.InstallCommand
+	job.SuccessCodes = nil
+	for _, c := range pkg.SuccessCodes {
+		job.SuccessCodes = append(job.SuccessCodes, int(c))
+	}
+}
+
+// wakeAction, aksiyonun açık hedeflerini uyandırır (onay veya aşama açılışından sonra).
+func (s *Server) wakeAction(ctx context.Context, actionID string) {
+	if ids, err := s.store.ReleasedTargets(ctx, actionID); err == nil {
+		s.wake.signal(ids...)
+	}
 }
 
 func firstLineOf(s string, n int) string {
@@ -965,6 +1061,9 @@ func (s *Server) handleActionTransition(op string) authedHandler {
 			ActorType: store.ActorUser, ActorID: sess.User.ID, ActorName: sess.User.Username, Action: "action." + op,
 			TargetType: "action", TargetID: a.ID, Result: store.ResultSuccess, SourceIP: clientIP(r),
 		})
+		if op == "approve" {
+			s.wakeAction(r.Context(), a.ID)
+		}
 		a, _ = s.store.GetAction(r.Context(), a.ID)
 		writeJSON(w, http.StatusOK, a)
 	}

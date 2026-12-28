@@ -49,7 +49,7 @@ func (c *Collector) Collect() protocol.HostInfo {
 	c.mu.Unlock()
 
 	hostname, _ := os.Hostname()
-	var caps []string
+	caps := []string{protocol.CapabilityTerminal}
 	if protocol.AgentUpdateInstaller(c.platform) != "" {
 		caps = append(caps, protocol.CapabilityUpdateAgent)
 	}

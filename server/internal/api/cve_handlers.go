@@ -20,6 +20,7 @@ const trendDays = 30
 func (s *Server) RunBackground(ctx context.Context) {
 	go s.vulns.Run(ctx)
 	go s.runMinutely(ctx)
+	s.runCatalog(ctx)
 	// Başlangıçta envanteri olan tüm makineler bir kez hesaplanır (kural veya kod değişmiş olabilir).
 	s.vulns.RecomputeAll()
 	if !s.cfg.CVE.Enabled {

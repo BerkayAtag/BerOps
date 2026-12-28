@@ -135,6 +135,9 @@ type Job struct {
 	Attempt int `json:"attempt,omitempty"`
 	// RescanAfter true ise iş bittikten sonra ajan değişiklik taraması yapar.
 	RescanAfter bool `json:"rescan_after"`
+	// FullRescan true ise tarama eksik yama listesini de yeniler (sunucunun hazırladığı
+	// işletim sistemi güncellemesi paketleri).
+	FullRescan bool `json:"full_rescan,omitempty"`
 }
 
 // SignedJob, imzalı iş zarfıdır. Payload, Job'un JSON gösterimidir; imza bu baytların

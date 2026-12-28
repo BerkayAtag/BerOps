@@ -25,6 +25,7 @@ const (
 	PermRemoteServices      Permission = "remote.services"
 	PermRemoteRegistryRead  Permission = "remote.registry.read"
 	PermRemoteRegistryWrite Permission = "remote.registry.write"
+	PermRemoteTerminal      Permission = "remote.terminal" // canlı cmd/PowerShell/zsh oturumu
 	PermRemoteSettings      Permission = "remote.settings" // opt-in ayarlarını açma/kapama
 
 	PermSettingsRead    Permission = "settings.read"
@@ -34,7 +35,9 @@ const (
 	PermRegKeysManage   Permission = "regkeys.manage"
 	PermAuditRead       Permission = "audit.read"
 	PermRateLimitManage Permission = "transfer.limits.manage"
-	PermAgentsManage    Permission = "agents.manage" // ajan güncellemesi ve kaldırma koruması
+	// PermRemediationManage, otomatik iyileştirme politikalarını yönetme iznidir.
+	PermRemediationManage Permission = "remediation.manage"
+	PermAgentsManage      Permission = "agents.manage" // ajan güncellemesi ve kaldırma koruması
 )
 
 // Role, yerleşik rol adıdır. Aşama 5'te veritabanında tanımlı özel roller eklenecek.
@@ -63,9 +66,10 @@ var AllPermissions = []Permission{
 	PermReportsRead, PermReportsExport,
 	PermPackagesRead, PermPackagesUpload, PermPackagesDelete,
 	PermActionsDeployPackage, PermActionsDeployPatch, PermActionsRunCommand, PermActionsApprove,
-	PermRemotePerformance, PermRemoteServices, PermRemoteRegistryRead, PermRemoteRegistryWrite, PermRemoteSettings,
+	PermRemotePerformance, PermRemoteServices, PermRemoteRegistryRead, PermRemoteRegistryWrite,
+	PermRemoteTerminal, PermRemoteSettings,
 	PermSettingsRead, PermSettingsWrite, PermUsersManage, PermADConfigure, PermRegKeysManage, PermAuditRead,
-	PermRateLimitManage, PermAgentsManage,
+	PermRateLimitManage, PermAgentsManage, PermRemediationManage,
 }
 
 var rolePermissions = map[Role]map[Permission]bool{

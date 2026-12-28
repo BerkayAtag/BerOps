@@ -25,16 +25,21 @@ type Package struct {
 	FileSHA256     string    `json:"file_sha256"`
 	CreatedBy      *string   `json:"created_by"`
 	CreatedAt      time.Time `json:"created_at"`
+	// CatalogID doluysa paketi sunucu katalogdan hazırlamıştır (winget:, cask:, msu:).
+	CatalogID      string `json:"catalog_id"`
+	CatalogVariant string `json:"catalog_variant"`
+	SourceURL      string `json:"source_url"`
 }
 
 const packageColumns = `id, name, version, publisher, platform, description, installer, install_command, shell,
-	success_codes, detect_name, file_name, file_size, file_sha256, created_by, created_at`
+	success_codes, detect_name, file_name, file_size, file_sha256, created_by, created_at,
+	catalog_id, catalog_variant, source_url`
 
 func scanPackage(row interface{ Scan(...any) error }) (*Package, error) {
 	var p Package
 	if err := row.Scan(&p.ID, &p.Name, &p.Version, &p.Publisher, &p.Platform, &p.Description, &p.Installer,
 		&p.InstallCommand, &p.Shell, &p.SuccessCodes, &p.DetectName, &p.FileName, &p.FileSize, &p.FileSHA256,
-		&p.CreatedBy, &p.CreatedAt); err != nil {
+		&p.CreatedBy, &p.CreatedAt, &p.CatalogID, &p.CatalogVariant, &p.SourceURL); err != nil {
 		return nil, notFound(err)
 	}
 	return &p, nil
@@ -44,11 +49,12 @@ func scanPackage(row interface{ Scan(...any) error }) (*Package, error) {
 func (s *Store) CreatePackage(ctx context.Context, p Package) (*Package, error) {
 	out, err := scanPackage(s.pool.QueryRow(ctx, `
 		INSERT INTO packages (name, version, publisher, platform, description, installer, install_command, shell,
-			success_codes, detect_name, file_name, file_size, file_sha256, created_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+			success_codes, detect_name, file_name, file_size, file_sha256, created_by, catalog_id, catalog_variant, source_url)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 		RETURNING `+packageColumns,
 		p.Name, p.Version, p.Publisher, p.Platform, p.Description, p.Installer, p.InstallCommand, p.Shell,
-		p.SuccessCodes, p.DetectName, p.FileName, p.FileSize, p.FileSHA256, p.CreatedBy))
+		p.SuccessCodes, p.DetectName, p.FileName, p.FileSize, p.FileSHA256, p.CreatedBy,
+		p.CatalogID, p.CatalogVariant, p.SourceURL))
 	if isUniqueViolation(err) {
 		return nil, ErrConflict
 	}

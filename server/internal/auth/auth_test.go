@@ -110,6 +110,7 @@ func TestRolePermissions(t *testing.T) {
 		PermMachinesManage, PermPackagesUpload, PermPackagesDelete,
 		PermActionsDeployPatch, PermActionsRunCommand, PermActionsApprove,
 		PermRemotePerformance, PermRemoteServices, PermRemoteRegistryRead, PermRemoteRegistryWrite, PermRemoteSettings,
+		PermRemoteTerminal, PermRemediationManage,
 		PermSettingsWrite, PermUsersManage, PermADConfigure, PermRegKeysManage, PermRateLimitManage, PermAgentsManage,
 	}
 

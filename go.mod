@@ -3,6 +3,7 @@ module github.com/BerkayAtag/BerOps
 go 1.27.4
 
 require (
+	github.com/creack/pty v1.1.24
 	github.com/go-ldap/ldap/v3 v3.4.15
 	github.com/go-pdf/fpdf v0.9.0
 	github.com/jackc/pgx/v5 v5.11.0

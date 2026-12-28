@@ -40,6 +40,9 @@ type remoteMachine struct {
 type remoteCall struct {
 	id     string
 	signed protocol.SignedJob
+	// sign doluysa istek ajana verileceği anda imzalanır; ajanın bağlanmasını bekleyen istek
+	// kuyrukta eskimez.
+	sign   func() (protocol.SignedJob, error)
 	result chan protocol.RemoteResult
 }
 
@@ -74,7 +77,9 @@ func (b *remoteBroker) enqueue(machineID string, c *remoteCall) {
 	b.mu.Lock()
 	rm := b.get(machineID)
 	rm.queue = append(rm.queue, c)
-	rm.pending[c.id] = c
+	if c.result != nil { // sonucu beklenmeyen istekler (tuş vuruşları) izlenmez
+		rm.pending[c.id] = c
+	}
 	b.mu.Unlock()
 	select {
 	case rm.notify <- struct{}{}:
@@ -141,6 +146,13 @@ func (b *remoteBroker) deliver(machineID, callID string, r protocol.RemoteResult
 	return true
 }
 
+// remoteFlags, makinede geçerli özelliklerdir: makine ayarı ve filo geneli terminal ayarı.
+func (s *Server) remoteFlags(ctx context.Context, machineID string, set store.RemoteSettings) (protocol.RemoteFlags, error) {
+	flags, err := s.store.GetMachineRemote(ctx, machineID)
+	flags.Terminal = flags.Terminal || set.TerminalAll
+	return flags, err
+}
+
 // heartbeatRemote, heartbeat yanıtına uzaktan yönetim bayraklarını ve oturum süresini ekler.
 func (s *Server) heartbeatRemote(r *http.Request, m *store.Machine, resp *protocol.HeartbeatResponse) {
 	if m.Status != protocol.StatusActive {
@@ -150,7 +162,7 @@ func (s *Server) heartbeatRemote(r *http.Request, m *store.Machine, resp *protoc
 	if err != nil || !set.Enabled {
 		return
 	}
-	flags, err := s.store.GetMachineRemote(r.Context(), m.ID)
+	flags, err := s.remoteFlags(r.Context(), m.ID, set)
 	if err != nil || !flags.Any() {
 		return
 	}
@@ -178,7 +190,15 @@ func (s *Server) handleRemotePoll(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	writeJSON(w, http.StatusOK, c.signed)
+	signed := c.signed
+	if c.sign != nil {
+		var err error
+		if signed, err = c.sign(); err != nil {
+			writeError(w, http.StatusInternalServerError, codeInternal, "Sunucu hatası")
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, signed)
 }
 
 func (s *Server) handleRemoteResult(w http.ResponseWriter, r *http.Request) {
@@ -213,7 +233,7 @@ func (s *Server) remoteStatus(r *http.Request, m *store.Machine) (*remoteStatusR
 	if err != nil {
 		return nil, err
 	}
-	flags, err := s.store.GetMachineRemote(r.Context(), m.ID)
+	flags, err := s.remoteFlags(r.Context(), m.ID, set)
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +260,8 @@ func (s *Server) handleGetRemote(w http.ResponseWriter, r *http.Request, _ *stor
 }
 
 func hasAnyRemotePerm(role string) bool {
-	for _, p := range []auth.Permission{auth.PermRemotePerformance, auth.PermRemoteServices, auth.PermRemoteRegistryRead, auth.PermRemoteRegistryWrite} {
+	for _, p := range []auth.Permission{auth.PermRemotePerformance, auth.PermRemoteServices, auth.PermRemoteRegistryRead, auth.PermRemoteRegistryWrite,
+		auth.PermRemoteTerminal} {
 		if auth.HasPermission(auth.Role(role), p) {
 			return true
 		}
@@ -264,7 +285,7 @@ func (s *Server) handleRemoteSession(w http.ResponseWriter, r *http.Request, ses
 		writeError(w, http.StatusInternalServerError, codeInternal, "Sunucu hatası")
 		return
 	}
-	flags, err := s.store.GetMachineRemote(r.Context(), m.ID)
+	flags, err := s.remoteFlags(r.Context(), m.ID, set)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, codeInternal, "Sunucu hatası")
 		return
@@ -275,6 +296,7 @@ func (s *Server) handleRemoteSession(w http.ResponseWriter, r *http.Request, ses
 	}
 	active, _, _ := s.remote.status(m.ID, s.now())
 	s.remote.want(m.ID, s.now().Add(time.Duration(set.SessionMinutes)*time.Minute))
+	s.wake.signal(m.ID)
 	if !active {
 		s.audit(r.Context(), store.AuditEntry{
 			ActorType: store.ActorUser, ActorID: sess.User.ID, ActorName: sess.User.Username, Action: "remote.session",
@@ -438,7 +460,7 @@ func (s *Server) handleRemoteCall(w http.ResponseWriter, r *http.Request, sess *
 		writeError(w, http.StatusInternalServerError, codeInternal, "Sunucu hatası")
 		return
 	}
-	flags, err := s.store.GetMachineRemote(r.Context(), m.ID)
+	flags, err := s.remoteFlags(r.Context(), m.ID, set)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, codeInternal, "Sunucu hatası")
 		return

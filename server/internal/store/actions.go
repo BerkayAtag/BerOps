@@ -53,6 +53,8 @@ type NewAction struct {
 	// RetryCount ve RetryDelayMinutes, başarısız hedefin otomatik yeniden denenmesidir.
 	RetryCount        int
 	RetryDelayMinutes int
+	// RemediationID doluysa aksiyonu otomatik iyileştirme politikası oluşturmuştur.
+	RemediationID string
 }
 
 // Rollout, kademeli dağıtım planıdır.
@@ -109,11 +111,12 @@ func (s *Store) CreateAction(ctx context.Context, a NewAction) error {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO actions (id, name, kind, package_id, shell, command, timeout_seconds, bandwidth_kbps, status,
 				target_count, created_by, created_by_name, created_at, expires_at, respect_windows, rollout, patches, not_before,
-				retry_count, retry_delay_minutes)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
+				retry_count, retry_delay_minutes, remediation_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
 			a.ID, a.Name, a.Kind, nullableUUID(a.PackageID), a.Shell, a.Command, a.TimeoutSeconds, a.BandwidthKbps,
 			a.Status, len(a.Targets), nullableUUID(a.CreatedBy), a.CreatedByName, a.CreatedAt, a.ExpiresAt,
-			a.RespectWindows, a.Rollout, nonNilStrings(a.Patches), a.NotBefore, a.RetryCount, max(a.RetryDelayMinutes, 1)); err != nil {
+			a.RespectWindows, a.Rollout, nonNilStrings(a.Patches), a.NotBefore, a.RetryCount, max(a.RetryDelayMinutes, 1),
+			nullableUUID(a.RemediationID)); err != nil {
 			return err
 		}
 		rows := make([][]any, len(a.Targets))
@@ -541,4 +544,14 @@ func (s *Store) MachineOU(ctx context.Context, machineID string) (string, error)
 	var ou string
 	err := s.pool.QueryRow(ctx, `SELECT ad_ou FROM machines WHERE id = $1`, machineID).Scan(&ou)
 	return ou, notFound(err)
+}
+
+// ReleasedTargets, aksiyonun işi hemen alabilecek (açılmış ve bekleyen) makineleridir.
+func (s *Store) ReleasedTargets(ctx context.Context, actionID string) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT machine_id::text FROM action_targets
+		WHERE action_id = $1 AND released AND status = 'pending'`, actionID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }

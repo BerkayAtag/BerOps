@@ -47,6 +47,9 @@ type Server struct {
 	dir     directory
 
 	remote  remoteBroker
+	wake    wakeHub
+	terms   terminalHub
+	catalog catalogService
 	windows windowCache
 	// totalLimit, tüm indirmelerin paylaştığı toplam çıkış sınırıdır (transfer ayarlarından).
 	totalLimit sharedLimiter
@@ -82,6 +85,10 @@ func New(cfg config.Config, st *store.Store, ca *pki.CA, log *slog.Logger) (*Ser
 		return nil, err
 	}
 	s.cveSync = s.newSyncer()
+	if err := s.initCatalog(); err != nil {
+		return nil, err
+	}
+	s.wake.limit = cfg.Agent.WakeConnections
 	clock := func() time.Time { return s.now() }
 	s.loginLimiter = auth.NewAttemptLimiter(5, 15*time.Minute).WithClock(clock)
 	s.enrollLimiter = auth.NewAttemptLimiter(10, 15*time.Minute).WithClock(clock)
@@ -135,6 +142,14 @@ func (s *Server) ConsoleHandler() http.Handler {
 	// İşlem izni (performans, servis, kayıt defteri okuma/yazma) işleyicide işleme göre denetlenir.
 	mux.Handle("POST /api/v1/machines/{id}/remote/call", s.authed("", s.handleRemoteCall))
 
+	mux.Handle("POST /api/v1/machines/{id}/terminal", s.authed(auth.PermRemoteTerminal, s.handleOpenTerminal))
+	mux.Handle("GET /api/v1/machines/{id}/terminal/{sid}/output", s.authed(auth.PermRemoteTerminal, s.handleReadTerminal))
+	mux.Handle("POST /api/v1/machines/{id}/terminal/{sid}/input", s.authed(auth.PermRemoteTerminal, s.handleTerminalInput))
+	mux.Handle("POST /api/v1/machines/{id}/terminal/{sid}/resize", s.authed(auth.PermRemoteTerminal, s.handleTerminalResize))
+	mux.Handle("DELETE /api/v1/machines/{id}/terminal/{sid}", s.authed(auth.PermRemoteTerminal, s.handleCloseTerminal))
+	mux.Handle("GET /api/v1/terminal-sessions", s.authed(auth.PermRemoteTerminal, s.handleListTerminalSessions))
+	mux.Handle("GET /api/v1/terminal-sessions/{sid}/transcript", s.authed(auth.PermRemoteTerminal, s.handleTerminalTranscript))
+
 	mux.Handle("GET /api/v1/server-info", s.authed(auth.PermMachinesRead, s.handleServerInfo))
 
 	mux.Handle("GET /api/v1/registration-keys", s.authed(auth.PermRegKeysManage, s.handleListRegKeys))
@@ -156,6 +171,19 @@ func (s *Server) ConsoleHandler() http.Handler {
 	mux.Handle("POST /api/v1/packages", s.authed(auth.PermPackagesUpload, s.handleUploadPackage))
 	mux.Handle("GET /api/v1/packages/{id}", s.authed(auth.PermPackagesRead, s.handleGetPackage))
 	mux.Handle("DELETE /api/v1/packages/{id}", s.authed(auth.PermPackagesDelete, s.handleDeletePackage))
+
+	mux.Handle("GET /api/v1/catalog", s.authed(auth.PermPackagesRead, s.handleListCatalog))
+	mux.Handle("GET /api/v1/catalog/status", s.authed(auth.PermPackagesRead, s.handleCatalogStatus))
+	mux.Handle("POST /api/v1/catalog/sync", s.authed(auth.PermSettingsWrite, s.handleSyncCatalog))
+	mux.Handle("POST /api/v1/catalog/prepare", s.authed(auth.PermPackagesUpload, s.handlePrepareCatalog))
+	// Dağıtım izinleri (paket / yama ve yükleme) işleyicide denetlenir.
+	mux.Handle("POST /api/v1/catalog/deploy", s.authed("", s.handleDeployCatalog))
+	mux.Handle("GET /api/v1/remediation/needs", s.authed(auth.PermReportsRead, s.handleListNeeds))
+	mux.Handle("GET /api/v1/remediation/policies", s.authed(auth.PermReportsRead, s.handleListPolicies))
+	mux.Handle("POST /api/v1/remediation/policies", s.authed(auth.PermRemediationManage, s.handleSavePolicy))
+	mux.Handle("PUT /api/v1/remediation/policies/{id}", s.authed(auth.PermRemediationManage, s.handleSavePolicy))
+	mux.Handle("DELETE /api/v1/remediation/policies/{id}", s.authed(auth.PermRemediationManage, s.handleDeletePolicy))
+	mux.Handle("POST /api/v1/remediation/run", s.authed(auth.PermRemediationManage, s.handleRunRemediation))
 
 	// Aksiyon oluşturma izni türe göre (paket / komut) işleyicide denetlenir.
 	mux.Handle("POST /api/v1/actions", s.authed("", s.handleCreateAction))
@@ -238,6 +266,8 @@ func (s *Server) AgentHandler() http.Handler {
 	mux.HandleFunc("POST /agent/v1/jobs/{id}/status", s.handleAgentJobStatus)
 	mux.HandleFunc("GET /agent/v1/packages/{id}/file", s.handlePackageDownload)
 	mux.HandleFunc("GET /agent/v1/remote/poll", s.handleRemotePoll)
+	mux.HandleFunc("POST /agent/v1/remote/terminal/{sid}/output", s.handleTerminalOutput)
+	mux.HandleFunc("GET /agent/v1/wake", s.handleWake)
 	mux.HandleFunc("GET /agent/v1/relay/files/{sha}", s.handleRelayFile)
 	mux.HandleFunc("POST /agent/v1/remote/{id}/result", s.handleRemoteResult)
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
@@ -280,6 +310,9 @@ func (s *Server) RunMaintenance(ctx context.Context, every time.Duration) {
 				s.log.Warn("süresi dolan aksiyonlar kapatılamadı", "hata", err)
 			} else if n > 0 {
 				s.log.Info("süresi dolan aksiyon hedefleri kapatıldı", "adet", n)
+			}
+			if err := s.store.PruneTerminalSessions(ctx, s.now().Add(-terminalRetention), s.now().Add(-25*time.Hour)); err != nil {
+				s.log.Warn("eski terminal kayıtları silinemedi", "hata", err)
 			}
 			// Günün uyumluluk özeti her turda güncellenir; geçmiş günler eğilim grafiğinde kalır.
 			if err := s.store.SaveComplianceSnapshot(ctx, s.now()); err != nil {

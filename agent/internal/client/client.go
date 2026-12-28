@@ -387,3 +387,48 @@ func (c *Client) RemoteResult(ctx context.Context, id string, r protocol.RemoteR
 	}
 	return nil
 }
+
+// TerminalOutput, canlı terminalin çıktı parçasını gönderir.
+func (c *Client) TerminalOutput(ctx context.Context, session string, chunk protocol.TerminalChunk) error {
+	body, err := json.Marshal(chunk)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		c.base.JoinPath(fmt.Sprintf(protocol.PathTerminalOutputFmt, url.PathEscape(session))).String(), bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		return readAPIError(resp)
+	}
+	return nil
+}
+
+// Wake, sunucu ajanı uyandırana kadar bekler: true ise hemen heartbeat gönderilmelidir.
+func (c *Client) Wake(ctx context.Context) (bool, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base.JoinPath(protocol.PathWake).String(), nil)
+	if err != nil {
+		return false, err
+	}
+	hc := *c.http
+	hc.Timeout = 6 * time.Minute // sunucu en fazla ~4 dakika bekletir
+	resp, err := hc.Do(req)
+	if err != nil {
+		return false, err
+	}
+	defer resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusOK:
+		return true, nil
+	case http.StatusNoContent:
+		return false, nil
+	}
+	return false, readAPIError(resp)
+}

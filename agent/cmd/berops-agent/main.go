@@ -329,7 +329,7 @@ func agentMain(ctx context.Context, dataDir string, cfg config.Config, log *slog
 	jr.Version = version.Version
 	jr.OnFinished = func(j *protocol.Job) {
 		// Yama kurulumundan sonra eksik yama listesi de yenilenmeli: tam tarama.
-		if j.Kind == protocol.JobDeployPatch {
+		if j.Kind == protocol.JobDeployPatch || j.FullRescan {
 			sc.RequestFullScan()
 			return
 		}
@@ -347,6 +347,7 @@ func agentMain(ctx context.Context, dataDir string, cfg config.Config, log *slog
 		Collect:         hi.Collect,
 		StartedAt:       started,
 		InventoryHashes: sc.UploadedHashes,
+		Wake:            c.Wake,
 		OnResponse: func(resp *protocol.HeartbeatResponse) {
 			sc.ApplyHeartbeat(resp)
 			if len(resp.ActionKey) > 0 {
