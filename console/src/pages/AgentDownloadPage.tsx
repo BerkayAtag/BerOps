@@ -1,16 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { api, errorKey } from "../api/client";
+import { Link } from "react-router";
+import { api, apiDownload, errorKey, errorText, type ServerInfo } from "../api/client";
 import { useApi } from "../api/useApi";
 import { useAuth } from "../auth/AuthProvider";
 import { CopyField } from "../components/CopyField";
 import { formatDateTime } from "../format";
-
-interface ServerInfo {
-  version: string;
-  agent_url: string;
-  ca_fingerprint: string;
-}
 
 interface RegKey {
   id: string;
@@ -30,9 +25,114 @@ interface CreatedKey {
   install: { windows: string; macos: string };
 }
 
-// Sürüm dosyalarının adı sabittir; bağlantılar her zaman son sürümü indirir.
-const RELEASES = "https://github.com/BerkayAtag/BerOps/releases/latest";
-const DOWNLOAD = `${RELEASES}/download`;
+/** Sunucu adresi ve kayıt anahtarı içine gömülmüş, parametresiz kurulan ajan paketini indirir. */
+function InstallerCard({ info }: { info: ServerInfo }) {
+  const { t } = useTranslation();
+  const [host, setHost] = useState("");
+  const [days, setDays] = useState(30);
+  const [approval, setApproval] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [done, setDone] = useState<"windows" | "darwin" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const hosts = info.hostnames ?? [];
+  const chosen = host || hosts[0] || "";
+  const unreachable = /^(localhost|127\.|::1$)/.test(chosen);
+
+  async function download(platform: "windows" | "darwin") {
+    setBusy(platform);
+    setError(null);
+    setDone(null);
+    try {
+      await apiDownload("/api/v1/agent-installers", {
+        platform,
+        hostname: chosen,
+        require_approval: approval,
+        expires_in_days: days,
+      });
+      setDone(platform);
+    } catch (err) {
+      setError(errorText(t, err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section className="card card-body stack">
+      <h2>{t("agentDownload.oneFile")}</h2>
+      <p>{t("agentDownload.oneFileHint")}</p>
+      {unreachable && (
+        <div className="alert alert-warning">{t("agentDownload.localhost", { host: chosen })}</div>
+      )}
+      {error && (
+        <div className="alert alert-danger" role="alert">
+          {error}
+        </div>
+      )}
+      <div className="report-actions">
+        {(["windows", "darwin"] as const).map((p) => (
+          <button
+            key={p}
+            type="button"
+            className="btn btn-primary"
+            disabled={busy !== null}
+            onClick={() => void download(p)}
+          >
+            {t(busy === p ? "agentDownload.preparing" : `agentDownload.get.${p}`)}
+          </button>
+        ))}
+      </div>
+      {done && (
+        <div className="alert alert-info" role="status">
+          {t(`agentDownload.next.${done}`)} <Link to="/makineler">{t("nav.machinesAll")}</Link>
+        </div>
+      )}
+      <details className="disclosure">
+        <summary>{t("agentDownload.options")}</summary>
+        <div className="stack">
+          <div className="form-grid">
+            {hosts.length > 1 && (
+              <label>
+                {t("agentDownload.host")}
+                <select className="select select-sm" value={chosen} onChange={(e) => setHost(e.target.value)}>
+                  {hosts.map((h) => (
+                    <option key={h}>{h}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label>
+              {t("agentDownload.days")}
+              <input
+                className="input input-sm"
+                type="number"
+                min={1}
+                max={365}
+                value={days}
+                onChange={(e) => setDays(Number(e.target.value))}
+              />
+            </label>
+          </div>
+          <label className="filter-check">
+            <input
+              type="checkbox"
+              className="checkbox"
+              checked={approval}
+              onChange={(e) => setApproval(e.target.checked)}
+            />
+            {t("agentDownload.field.approval")}
+          </label>
+          <CopyField label={t("agentDownload.silentWindows")} value="msiexec /i BerOps-Agent-x64.msi /qn" />
+          <CopyField
+            label={t("agentDownload.silentMac")}
+            value="sudo installer -pkg BerOps-Agent.pkg -target /"
+          />
+          <p className="muted small">{t("agentDownload.massHint")}</p>
+        </div>
+      </details>
+    </section>
+  );
+}
 
 function NewKeyForm({ onCreated }: { onCreated: (k: CreatedKey) => void }) {
   const { t } = useTranslation();
@@ -144,24 +244,7 @@ export function AgentDownloadPage() {
         </div>
       </header>
 
-      <section className="card card-body stack">
-        <h2>{t("agentDownload.packages")}</h2>
-        <p className="muted small">{t("agentDownload.packagesHint")}</p>
-        <div className="report-actions">
-          <a className="btn btn-primary btn-sm" href={`${DOWNLOAD}/BerOps-Agent-x64.msi`}>
-            {t("agentDownload.windows")}
-          </a>
-          <a className="btn btn-primary btn-sm" href={`${DOWNLOAD}/BerOps-Agent.pkg`}>
-            {t("agentDownload.macos")}
-          </a>
-        </div>
-        {info.status === "ok" && (
-          <div className="form-grid">
-            <CopyField label={t("agentDownload.serverUrl")} value={info.data.agent_url} />
-            <CopyField label={t("agentDownload.caHash")} value={info.data.ca_fingerprint} />
-          </div>
-        )}
-      </section>
+      {manage && info.status === "ok" && <InstallerCard info={info.data} />}
 
       {created && (
         <section className="card card-body stack">
@@ -177,10 +260,14 @@ export function AgentDownloadPage() {
       )}
 
       {manage ? (
-        <section className="card">
-          <div className="card-header">
-            <h2>{t("agentDownload.keys")}</h2>
-          </div>
+        <details className="card disclosure" open={created !== null || undefined}>
+          <summary>{t("agentDownload.keysAdvanced")}</summary>
+          {info.status === "ok" && (
+            <div className="card-body form-grid">
+              <CopyField label={t("agentDownload.serverUrl")} value={info.data.agent_url} />
+              <CopyField label={t("agentDownload.caHash")} value={info.data.ca_fingerprint} />
+            </div>
+          )}
           <NewKeyForm onCreated={(k) => (setCreated(k), reload())} />
           <div className="table-wrap">
             <table className="table" aria-label={t("agentDownload.keys")}>
@@ -232,7 +319,7 @@ export function AgentDownloadPage() {
               </tbody>
             </table>
           </div>
-        </section>
+        </details>
       ) : (
         <div className="alert alert-info">{t("agentDownload.noPermission")}</div>
       )}

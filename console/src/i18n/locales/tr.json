@@ -70,7 +70,15 @@
       "disabled": "Bu özellik makinede kapalı.",
       "no_session": "Önce uzaktan oturum açın.",
       "timeout": "Ajan yanıt vermedi; çevrimdışı olabilir veya henüz bağlanmamış olabilir.",
-      "failed": "İşlem ajan üzerinde başarısız oldu."
+      "failed": "İşlem ajan üzerinde başarısız oldu.",
+      "approval_required": "Komutlar için dört göz onayı açık; canlı terminal kullanılamaz.",
+      "agent_outdated": "Bu makinedeki ajan canlı terminali desteklemiyor. Önce ajanı güncelleyin."
+    },
+    "catalog": {
+      "disabled": "Hazır paket kataloğu sunucu yapılandırmasında kapalı."
+    },
+    "agent": {
+      "installer_unavailable": "Ajan paketi hazırlanamadı."
     }
   },
   "roles": {
@@ -84,8 +92,8 @@
     "machines": "Makineler",
     "patches": "Yamalar",
     "vulnerabilities": "Güvenlik Açıkları",
-    "packages": "Paket Kütüphanesi",
-    "actions": "Aksiyonlar",
+    "packages": "Kütüphanem",
+    "actions": "İşler",
     "reports": "Raporlar",
     "audit": "Denetim Kaydı",
     "settings": "Ayarlar",
@@ -99,9 +107,27 @@
     "settingsWindows": "Bakım pencereleri",
     "settingsRelays": "Relay sunucuları",
     "settingsNotify": "Bildirimler",
-    "agentDownload": "Ajan indir",
+    "agentDownload": "Ajan kur",
     "settingsApiKeys": "API anahtarları",
-    "groups": "Gruplar"
+    "groups": "Gruplar",
+    "machinesAll": "Tüm makineler",
+    "remediation": "İyileştirme",
+    "catalog": "Hazır paketler",
+    "section": {
+      "dashboard": "Genel bakış",
+      "machines": "Makineler",
+      "security": "Güvenlik",
+      "software": "Yazılım",
+      "actions": "İşler",
+      "reports": "Raporlar",
+      "settings": "Ayarlar"
+    },
+    "settingsGroup": {
+      "agents": "Ajanlar",
+      "deploy": "Dağıtım",
+      "access": "Erişim",
+      "system": "Sistem"
+    }
   },
   "home": {
     "title": "Gösterge Paneli",
@@ -544,7 +570,7 @@
     "installedVersion": "Kurulu sürüm"
   },
   "actions": {
-    "title": "Aksiyonlar",
+    "title": "İşler",
     "subtitle": "Paket dağıtımları ve komut çalıştırmaları. Her aksiyon imzalanır ve denetim kaydına yazılır.",
     "new": "Yeni aksiyon",
     "empty": "Henüz aksiyon yok.",
@@ -643,7 +669,8 @@
       "retryDelay": "Denemeler arası dakika",
       "retryHint": "Başarısız hedef en çok bu kadar kez, verilen aralıkla yeniden denenir (0 = kapalı).",
       "updateAgentHint": "Paket kütüphanesine GitHub sürümündeki BerOps-Agent-x64.msi (Windows) veya BerOps-Agent.pkg (macOS) dosyasını yükleyip burada seçin. Ajan paketi kendisi kurar ve yeniden başlar; sonucu yeni sürüm bildirir.",
-      "noAgentPackage": "Kütüphanede ajan paketi yok; önce BerOps-Agent-x64.msi veya BerOps-Agent.pkg yükleyin."
+      "noAgentPackage": "Kütüphanede ajan paketi yok; önce BerOps-Agent-x64.msi veya BerOps-Agent.pkg yükleyin.",
+      "bundledAgent": "{{platform}}: bu sürümün ajanını kullan"
     },
     "releaseNext": "Sonraki aşamayı başlat",
     "releaseConfirm": "Kademeli dağıtımın sonraki aşaması hemen açılsın mı?",
@@ -841,7 +868,8 @@
       "performance": "Performans (CPU, bellek, disk, süreçler)",
       "services": "Servisler (listeleme ve başlat/durdur)",
       "registry_read": "Kayıt defteri okuma",
-      "registry_write": "Kayıt defteri yazma"
+      "registry_write": "Kayıt defteri yazma",
+      "terminal": "Canlı terminal (cmd, PowerShell, zsh)"
     },
     "connect": "Uzaktan oturum aç",
     "connecting": "Ajan bekleniyor… (en fazla bir heartbeat aralığı)",
@@ -920,11 +948,13 @@
   },
   "remoteSettings": {
     "title": "Uzaktan yönetim",
-    "subtitle": "Makinelere uzaktan performans, servis ve kayıt defteri erişimi. Kapalıyken makine bazındaki ayarlar yok sayılır.",
+    "subtitle": "Makinelere uzaktan terminal, performans, servis ve kayıt defteri erişimi. Kapalıyken makine bazındaki ayarlar yok sayılır.",
     "enabled": "Uzaktan yönetimi etkinleştir",
     "session": "Oturum süresi (dakika)",
     "sessionHint": "Konsoldan açılan oturum bu süre sonunda kendiliğinden kapanır; ajan yalnızca oturum süresince sunucuyu yoklar.",
-    "perMachine": "Özellikler makine detayındaki \"Uzaktan yönetim\" sekmesinden makine bazında açılır."
+    "perMachine": "Özellikler makine detayındaki \"Uzaktan yönetim\" sekmesinden makine bazında açılır.",
+    "terminalAll": "Canlı terminali tüm makinelerde aç",
+    "terminalAllHint": "Makine makine açmaya gerek kalmaz. Yalnızca Yönetici rolü bağlanabilir; her oturumun çıktısı kaydedilir."
   },
   "relays": {
     "title": "Relay sunucuları",
@@ -1067,8 +1097,8 @@
     }
   },
   "agentDownload": {
-    "title": "Ajan indir",
-    "subtitle": "Kurulum paketlerini indirin ve sunucu adresi ile kayıt anahtarı gömülü kurulum komutlarını üretin.",
+    "title": "Ajan kur",
+    "subtitle": "Dosyayı indirin, makinede çalıştırın. Başka bir şey girmeniz gerekmez.",
     "packages": "Kurulum paketleri",
     "packagesHint": "Paketler GitHub Releases'ta yayımlanır. Windows için MSI (x64), macOS için Intel ve Apple Silicon'u destekleyen .pkg.",
     "windows": "Windows ajanı (MSI)",
@@ -1101,7 +1131,26 @@
       "maxUses": "En fazla kullanım",
       "hours": "Geçerlilik (saat)",
       "approval": "Kayıt yönetici onayı gerektirsin"
-    }
+    },
+    "oneFile": "Tek dosyayla kurulum",
+    "oneFileHint": "İndirdiğiniz dosya sunucu adresini ve kayıt anahtarını içinde taşır. Aynı dosya istediğiniz kadar makinede kullanılabilir.",
+    "get": {
+      "windows": "Windows için indir (MSI)",
+      "darwin": "macOS için indir (PKG)"
+    },
+    "preparing": "Hazırlanıyor…",
+    "next": {
+      "windows": "Dosyayı makinede çift tıklayın ve yönetici onayını verin. Makine bir iki dakika içinde listede görünür:",
+      "darwin": "Dosyayı makinede açıp kurulumu tamamlayın. Makine bir iki dakika içinde listede görünür:"
+    },
+    "localhost": "Sunucunun ajan adresi {{host}}. Başka bilgisayarlar bu adrese ulaşamaz; sunucu yapılandırmasında agent.hostnames listesinin başına sunucunun DNS adını yazın.",
+    "options": "Seçenekler ve toplu dağıtım",
+    "host": "Ajanların bağlanacağı ad",
+    "days": "Dosyanın geçerliliği (gün)",
+    "silentWindows": "Sessiz kurulum: Windows",
+    "silentMac": "Sessiz kurulum: macOS",
+    "massHint": "GPO, SCCM, Intune veya MDM ile aynı dosyayı parametresiz dağıtabilirsiniz. Dosya kayıt anahtarı içerir; herkese açık bir yere koymayın.",
+    "keysAdvanced": "Kayıt anahtarları ve parametreli kurulum"
   },
   "patches": {
     "title": "Yamalar",
@@ -1237,5 +1286,145 @@
     "confirmDisable": "Kaldırma koruması kapatılsın mı? Ajanlar kodsuz kaldırılabilir hâle gelir.",
     "saved": "Kaldırma koruması kaydedildi; ajanlara bir sonraki heartbeat'te ulaşır.",
     "disabled": "Kaldırma koruması kapatıldı."
+  },
+  "terminal": {
+    "open": "Terminal",
+    "title": "Terminal",
+    "shell": "Kabuk",
+    "connect": "Bağlan",
+    "reconnect": "Yeniden bağlan",
+    "disconnect": "Bağlantıyı kes",
+    "intro": "Kabuğu seçip bağlanın. Oturum açık kalır, çıktı anında gelir; Ctrl+C, ok tuşları ve soru soran komutlar çalışır. Oturumun çıktısı denetim için kaydedilir.",
+    "exited": "Kabuk kapandı (çıkış kodu {{code}}).",
+    "phase": {
+      "connecting": "Bağlanıyor",
+      "open": "Bağlı",
+      "closed": "Kapandı"
+    },
+    "phaseHint": {
+      "connecting": "Ajan genellikle birkaç saniyede bağlanır; eski bağlantı düzeninde en çok bir dakika sürebilir.",
+      "open": "Bu oturum makinede en yüksek yetkiyle çalışır.",
+      "closed": "Oturum sona erdi."
+    },
+    "offTitle": "Canlı terminal kapalı",
+    "offMachine": "Bu makinede terminal erişimi henüz açılmamış.",
+    "offGlobal": "Uzaktan yönetim tüm sunucuda kapalı. Açtığınızda yalnızca bu makinede terminal açılır; diğer makineler etkilenmez.",
+    "enableMachine": "Bu makinede aç",
+    "enableBoth": "Uzaktan yönetimi ve bu makinede terminali aç",
+    "askAdmin": "Bir yöneticiden bu makinede terminali açmasını isteyin.",
+    "history": "Önceki oturumlar ({{count}})",
+    "download": "Kaydı indir",
+    "col": {
+      "started": "Başlangıç",
+      "user": "Kullanıcı",
+      "shell": "Kabuk",
+      "transcript": "Oturum kaydı"
+    }
+  },
+  "catalog": {
+    "title": "Hazır paketler",
+    "subtitle": "{{windows}} Windows ve {{macos}} macOS uygulaması. Sunucu dosyayı üreticisinden indirir, doğrular ve makinelere dağıtır.",
+    "search": "Uygulama ara (ör. Chrome, Adobe, 7-Zip)",
+    "empty": "Aramanıza uyan uygulama yok.",
+    "sync": "Katalogu yenile",
+    "syncStarted": "Katalog yenileniyor.",
+    "syncError": "Katalog yenilenemedi, son iyi sürüm kullanılıyor: {{error}}",
+    "disabled": "Katalog sunucu yapılandırmasında kapalı (catalog.enabled). Liste görüntülenir ama paket hazırlanamaz.",
+    "prepare": "Hazırla",
+    "prepareHint": "Paketi indirip kütüphaneye ekler, hiçbir makineye göndermez",
+    "install": "Kur",
+    "deploy": "Hazırla ve gönder",
+    "target": "Hedef",
+    "removeTarget": "{{name}} makinesini çıkar",
+    "scope": {
+      "machines": "Seçtiğim makine ve gruplar",
+      "outdated": "Eski sürümü olan tüm makineler",
+      "all": "Tüm makineler"
+    },
+    "confirmAll": "{{name}} uygun olan tüm makinelere kurulsun mu?",
+    "queued": "{{name}}: paket hazır olunca {{count}} makineye gönderilecek.",
+    "activity": "Süren işler",
+    "viewAction": "İşi aç",
+    "appleVerified": "özet yayımlanmıyor; kurulumda Apple onayı doğrulanır",
+    "build": {
+      "queued": "Sırada",
+      "running": "Hazırlanıyor",
+      "ready": "Hazır",
+      "failed": "Hazırlanamadı"
+    },
+    "deployState": {
+      "waiting": "Paket hazırlanıyor",
+      "done": "Gönderildi",
+      "failed": "Gönderilemedi"
+    },
+    "source": "Kaynak: winget-pkgs ve Homebrew, {{time}} tarihli liste.",
+    "uploadOwn": "Listede olmayan bir paketi kendiniz yükleyebilirsiniz."
+  },
+  "remediation": {
+    "title": "İyileştirme",
+    "subtitle": "Eski uygulamalar ve eksik güncellemeler sürekli izlenir. Açık politikalar paketi hazırlayıp kendiliğinden dağıtır.",
+    "run": "Şimdi denetle",
+    "runStarted": "Denetim başladı; sonuçlar birazdan yenilenir.",
+    "policies": "Politikalar",
+    "newPolicy": "Yeni politika",
+    "editPolicy": "Politikayı düzenle",
+    "noPolicies": "Henüz politika yok.",
+    "on": "Açık",
+    "off": "Kapalı",
+    "turnOn": "Aç",
+    "turnOff": "Kapat",
+    "edit": "Düzenle",
+    "delete": "Sil",
+    "confirmEnable": "\"{{name}}\" açılsın mı? Politika, uyan güncellemeleri siz onaylamadan makinelere gönderebilir.",
+    "confirmDelete": "\"{{name}}\" silinsin mi?",
+    "pilot": "önce %{{percent}} pilot, {{hours}} saat sonra kalanı",
+    "mode": {
+      "auto": "Otomatik gönder",
+      "approval": "Onayımı bekle"
+    },
+    "trigger": {
+      "vulnerable": "Yalnızca bilinen açığı kapatanlar",
+      "outdated": "Tüm güncellemeler"
+    },
+    "field": {
+      "name": "Ad",
+      "mode": "Çalışma biçimi",
+      "trigger": "Kapsam",
+      "minRisk": "En düşük risk skoru",
+      "pilotPercent": "Pilot yüzdesi (0: pilot yok)",
+      "pilotHours": "Pilot süresi (saat)",
+      "apps": "Uygulamalar",
+      "osPatches": "İşletim sistemi güncellemeleri",
+      "groups": "Yalnızca bu gruplar",
+      "groupsHint": "Hiçbiri seçilmezse tüm makineler.",
+      "exclude": "İstisnalar",
+      "excludeHint": "Her satıra bir katalog veya güncelleme kimliği, ör. winget:Google.Chrome",
+      "enabled": "Politika açık"
+    },
+    "needs": "Yapılması gerekenler",
+    "needsCount": "{{vulnerable}} açık kapatan, toplam {{total}}",
+    "search": "Uygulama veya KB ara",
+    "onlyVulnerable": "Yalnızca açık kapatanlar",
+    "empty": "Tüm uygulama ve güncellemeler güncel görünüyor.",
+    "emptyVulnerable": "Bilinen açığı kapatan bekleyen güncelleme yok.",
+    "col": {
+      "what": "Uygulama / güncelleme",
+      "version": "Sürüm",
+      "risk": "Risk",
+      "machines": "Makine",
+      "status": "Durum"
+    },
+    "fix": "Düzelt",
+    "sent": "Gönderildi",
+    "confirmFix": "{{name}} {{count}} makineye gönderilsin mi? Bakım pencerelerine uyulur.",
+    "viaPatches": "Yamalar'dan gönder",
+    "more": "{{count}} kayıt daha göster",
+    "userInstalls": "+{{count}} kullanıcı kurulumu",
+    "userInstallsHint": "Kullanıcının kendi profiline kurulu; merkezden güncellenemez.",
+    "hold": {
+      "uninstall_previous": "Eski sürüm kaldırılarak kurulur; elle gönderin.",
+      "installer_type": "Farklı yükleyici türüyle kurulmuş; elle gönderin.",
+      "macos_system": "macOS sistem güncellemesi kullanıcı onayı ister."
+    }
   }
 }
