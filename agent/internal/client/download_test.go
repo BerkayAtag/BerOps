@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestWSUSResumeValidatesCatalog(t *testing.T) {
@@ -74,5 +75,52 @@ func TestWSUSResumeValidatesCatalog(t *testing.T) {
 				t.Fatalf("got %q, err %v; want %q", got, err, want)
 			}
 		})
+	}
+}
+
+func TestPackageDownloadStalledConnection(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("x"))
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+	u, _ := url.Parse(server.URL)
+	hc := server.Client()
+	hc.Timeout = 150 * time.Millisecond
+	c := &Client{base: u, http: hc}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	started := time.Now()
+	err := c.DownloadPackage(ctx, "package", "action", filepath.Join(t.TempDir(), "package"))
+	if err == nil {
+		t.Fatal("veri akışı duran indirme hata döndürmeli")
+	}
+	if time.Since(started) > time.Second {
+		t.Fatal("duran indirme istemcinin boşta bekleme süresi içinde bitmedi")
+	}
+}
+
+func TestPackageDownloadProgressExtendsIdleTimeout(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for i := 0; i < 5; i++ {
+			_, _ = w.Write([]byte("x"))
+			w.(http.Flusher).Flush()
+			time.Sleep(80 * time.Millisecond)
+		}
+	}))
+	defer server.Close()
+	u, _ := url.Parse(server.URL)
+	hc := server.Client()
+	hc.Timeout = 250 * time.Millisecond
+	c := &Client{base: u, http: hc}
+	dest := filepath.Join(t.TempDir(), "package")
+	if err := c.DownloadPackage(context.Background(), "package", "action", dest); err != nil {
+		t.Fatalf("ilerleyen indirme toplam süresi nedeniyle kesilmemeli: %v", err)
+	}
+	content, err := os.ReadFile(dest)
+	if err != nil || string(content) != "xxxxx" {
+		t.Fatalf("indirilen içerik = %q, hata = %v", content, err)
 	}
 }
