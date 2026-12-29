@@ -642,6 +642,8 @@
       "shell": "Kabuk",
       "targets": "Hedef makineler ({{count}})",
       "searchMachines": "Makine ara ve ekle",
+      "presetError": "Ön seçili makinelerin tamamı yüklenemedi veya artık aktif değil. Hedefleri yeniden seçin.",
+      "resetTargets": "Hedefleri yeniden seç",
       "noTargets": "Henüz makine seçilmedi.",
       "remove": "Çıkar",
       "options": "Seçenekler",

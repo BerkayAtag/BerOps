@@ -642,6 +642,8 @@
       "shell": "Shell",
       "targets": "Target machines ({{count}})",
       "searchMachines": "Search and add machines",
+      "presetError": "Some preselected machines could not be loaded or are no longer active. Select the targets again.",
+      "resetTargets": "Select targets again",
       "noTargets": "No machines selected yet.",
       "remove": "Remove",
       "options": "Options",

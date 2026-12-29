@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -290,13 +292,61 @@ func (c *Client) JobStatus(ctx context.Context, jobID string, r protocol.JobStat
 	return nil
 }
 
+// progressReader, veri geldikçe boşta bekleme süresini yeniler.
+type progressReader struct {
+	reader io.Reader
+	timer  *time.Timer
+	idle   time.Duration
+}
+
+func (r progressReader) Read(p []byte) (int, error) {
+	n, err := r.reader.Read(p)
+	if n > 0 && r.timer != nil {
+		r.timer.Reset(r.idle)
+	}
+	return n, err
+}
+
+var contentRangePattern = regexp.MustCompile(`^bytes ([0-9]+)-([0-9]+)/([0-9]+|\*)$`)
+
+func validContentRange(value string, offset, contentLength int64) bool {
+	m := contentRangePattern.FindStringSubmatch(value)
+	if m == nil || offset <= 0 {
+		return false
+	}
+	start, e1 := strconv.ParseInt(m[1], 10, 64)
+	end, e2 := strconv.ParseInt(m[2], 10, 64)
+	if e1 != nil || e2 != nil || start != offset || end < start {
+		return false
+	}
+	if m[3] != "*" {
+		total, err := strconv.ParseInt(m[3], 10, 64)
+		if err != nil || end >= total {
+			return false
+		}
+	}
+	return contentLength < 0 || end-start == contentLength-1
+}
+
 // DownloadPackage, paket dosyasını dest yoluna indirir. Kesilen indirme dest.part dosyasından
-// kaldığı yerden sürdürülür; sunucu istemci başına hız sınırını uygular.
+// kaldığı yerden sürdürülür; sunucu istemci başına hız sınırını uygular. İndirme toplam süresi
+// sınırsızdır, ancak veri akışı istemci zaman aşımı boyunca durursa bağlantı sonlandırılır.
 func (c *Client) DownloadPackage(ctx context.Context, packageID, actionID, dest string) error {
 	u := c.base.JoinPath(fmt.Sprintf(protocol.PathPackageFileFmt, url.PathEscape(packageID)))
 	u.RawQuery = url.Values{"action": {actionID}}.Encode()
 	part := dest + ".part"
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	downloadCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var stalled atomic.Bool
+	var timer *time.Timer
+	if c.http.Timeout > 0 {
+		timer = time.AfterFunc(c.http.Timeout, func() {
+			stalled.Store(true)
+			cancel()
+		})
+		defer timer.Stop()
+	}
+	req, err := http.NewRequestWithContext(downloadCtx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return err
 	}
@@ -309,12 +359,18 @@ func (c *Client) DownloadPackage(ctx context.Context, packageID, actionID, dest 
 	hc.Timeout = 0 // büyük dosya: yalnızca bağlam ile sınırlı
 	resp, err := hc.Do(req)
 	if err != nil {
+		if stalled.Load() {
+			return fmt.Errorf("indirme boşta bekleme süresi doldu: %w", err)
+		}
 		return err
 	}
 	defer resp.Body.Close()
 	flags := os.O_CREATE | os.O_WRONLY
 	switch resp.StatusCode {
 	case http.StatusPartialContent:
+		if !validContentRange(resp.Header.Get("Content-Range"), offset, resp.ContentLength) {
+			return fmt.Errorf("paket yanıtındaki bayt aralığı geçersiz")
+		}
 		flags |= os.O_APPEND
 	case http.StatusOK:
 		flags |= os.O_TRUNC
@@ -329,8 +385,11 @@ func (c *Client) DownloadPackage(ctx context.Context, packageID, actionID, dest 
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(f, resp.Body); err != nil {
+	if _, err := io.Copy(f, progressReader{reader: resp.Body, timer: timer, idle: c.http.Timeout}); err != nil {
 		f.Close()
+		if stalled.Load() {
+			return fmt.Errorf("indirme boşta bekleme süresi doldu: %w", err)
+		}
 		return fmt.Errorf("indirme yarıda kaldı: %w", err)
 	}
 	if err := f.Close(); err != nil {
