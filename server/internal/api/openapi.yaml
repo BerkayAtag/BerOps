@@ -214,6 +214,25 @@ components:
       description: Yetki yok veya CSRF doğrulaması başarısız
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 paths:
+  /api/v1/assistant:
+    post:
+      summary: Yerel BerAI yardımı; taslak için ayrıca actions.run_command gerekir
+      x-ber-permission: machines.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode, message]
+              properties:
+                mode: { type: string, enum: [help, draft] }
+                message: { type: string, maxLength: 8192 }
+                shell: { type: string, enum: [cmd, powershell] }
+      responses:
+        "200": { description: Metin ve isteğe bağlı komut taslağı; işlem başlatılmaz }
+        "403": { description: Yetki yok }
+        "503": { description: Yerel servis kullanılamıyor }
   /api/v1/health:
     get:
       tags: [Sunucu]

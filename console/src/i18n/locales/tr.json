@@ -1,4 +1,13 @@
 {
+  "ai": {
+    "help": "Konsol hakkında bir soru sor. Yalnızca yazdığın metin yerel modele gönderilir. Gizli bilgi paylaşma.",
+    "review": "{{shell}} için bir taslak iste. Komutu aktarmadan önce incele. BerAI komut çalıştırmaz.",
+    "ask": "Sor",
+    "close": "Kapat",
+    "apply": "Editöre aktar",
+    "replace": "Mevcut komut taslakla değiştirilsin mi?",
+    "error": "Yanıt alınamadı. Yerel asistan bağlantısını kontrol edip tekrar dene."
+  },
   "app": {
     "name": "BerOps",
     "tagline": "Yama ve üçüncü parti uygulama yönetimi"

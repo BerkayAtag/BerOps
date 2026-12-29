@@ -1,5 +1,9 @@
 # Roller ve Yetkiler
 
+`POST /api/v1/assistant`: BerAI yardımı `machines.read`, komut taslağı ayrıca `actions.run_command` gerektirir. Yalnızca yazılan soru sunucudaki yerel modele iletilir. Yanıt komut çalıştırmaz; gönderim ve onay kuralları değişmez.
+
+`POST /api/v1/assistant`: BerAI help requires `machines.read`; command drafts also require `actions.run_command`. Only the typed question is sent to the server's local model. Responses never execute commands or bypass approval.
+
 BerOps'de her API uç noktası **sunucu tarafında** granüler bir izinle korunur. Konsol yalnızca kullanıcının izinlerine göre düğmeleri gizler ve devre dışı bırakır; asıl denetim sunucudadır. Reddedilen her istek denetim kaydına `authz.denied` olarak yazılır.
 
 ## Yerleşik roller

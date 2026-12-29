@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { BerAI } from "../components/BerAI";
 import {
   api,
   errorKey,
@@ -293,6 +294,17 @@ export function NewActionPage() {
                   />
                   <span className="hint">{t("actions.wizard.commandHint")}</span>
                 </label>
+                {canCmd &&
+                  can("machines.read") &&
+                  (effectiveShell === "powershell" || effectiveShell === "cmd") && (
+                    <BerAI
+                      key={effectiveShell}
+                      shell={effectiveShell}
+                      onApply={(code) => {
+                        if (!command.trim() || window.confirm(t("ai.replace"))) setCommand(code);
+                      }}
+                    />
+                  )}
                 {settings.status === "ok" && settings.data.command_approval && (
                   <div className="alert alert-info">{t("actions.wizard.approvalNote")}</div>
                 )}

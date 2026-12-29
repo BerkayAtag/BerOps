@@ -1,4 +1,13 @@
 {
+  "ai": {
+    "help": "Ask about the console. Only your question goes to the local model. Do not include secrets.",
+    "review": "Request a {{shell}} draft. Review it before inserting. BerAI never executes commands.",
+    "ask": "Ask",
+    "close": "Close",
+    "apply": "Insert in editor",
+    "replace": "Replace the existing command with this draft?",
+    "error": "No response. Check the local assistant connection and retry."
+  },
   "app": {
     "name": "BerOps",
     "tagline": "Patch and third-party application management"
