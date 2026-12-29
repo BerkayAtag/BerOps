@@ -345,6 +345,9 @@ func (c *Client) DownloadPackage(ctx context.Context, packageID, actionID, dest 
 	flags := os.O_CREATE | os.O_WRONLY
 	switch resp.StatusCode {
 	case http.StatusPartialContent:
+		if offset == 0 || !strings.HasPrefix(resp.Header.Get("Content-Range"), fmt.Sprintf("bytes %d-", offset)) {
+			return fmt.Errorf("paket yanıtındaki bayt aralığı geçersiz")
+		}
 		flags |= os.O_APPEND
 	case http.StatusOK:
 		flags |= os.O_TRUNC

@@ -161,3 +161,25 @@ func TestPackageDownloadResumesAfterStall(t *testing.T) {
 		t.Fatalf("indirilen içerik = %q, hata = %v", got, err)
 	}
 }
+
+func TestPackageDownloadRejectsWrongContentRange(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Range", "bytes 0-2/6")
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write([]byte("abc"))
+	}))
+	defer server.Close()
+	u, _ := url.Parse(server.URL)
+	c := &Client{base: u, http: server.Client()}
+	dest := filepath.Join(t.TempDir(), "package")
+	if err := os.WriteFile(dest+".part", []byte("abc"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.DownloadPackage(context.Background(), "package", "action", dest); err == nil {
+		t.Fatal("yanlış başlangıç ofseti reddedilmeli")
+	}
+	part, err := os.ReadFile(dest + ".part")
+	if err != nil || string(part) != "abc" {
+		t.Fatalf("kısmi dosya değişmemeli: %q, hata = %v", part, err)
+	}
+}
