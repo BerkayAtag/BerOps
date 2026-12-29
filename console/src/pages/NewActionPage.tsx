@@ -25,7 +25,7 @@ export function NewActionPage() {
   const { t } = useTranslation();
   const { can } = useAuth();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const canPkg = can("actions.deploy_package");
   const canCmd = can("actions.run_command");
   const canUpdate = can("agents.manage");
@@ -64,16 +64,40 @@ export function NewActionPage() {
   const [packages, reloadPackages] = useApi<{ items: Package[] }>("/api/v1/packages");
   const [settings] = useApi<TransferSettings>("/api/v1/settings/transfer");
   const preset = params.get("machines");
-  const [presetList] = useApi<Page<MachineListItem>>(
-    preset ? `/api/v1/machines?page_size=500&status=active` : null,
-  );
+  const [presetResult, setPresetResult] = useState<{ preset: string; status: "ok" | "error" } | null>(null);
+  const presetStatus = !preset ? "ok" : presetResult?.preset === preset ? presetResult.status : "loading";
   useEffect(() => {
-    if (!preset || presetList.status !== "ok") return;
-    const ids = new Set(preset.split(","));
-    // Ön seçili makineler yalnızca bir kez eklenir; kullanıcı sonra listeyi değiştirebilir.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTargets(presetList.data.items.filter((m) => ids.has(m.id)));
-  }, [preset, presetList]);
+    if (!preset) return;
+    let cancelled = false;
+    const ids = new Set(preset.split(",").filter(Boolean));
+    async function loadPreset() {
+      const found: MachineListItem[] = [];
+      try {
+        let page = 1;
+        let total = 0;
+        do {
+          const result = await api<Page<MachineListItem>>(
+            `/api/v1/machines?page_size=500&status=active&page=${page}`,
+          );
+          if (cancelled) return;
+          total = result.total;
+          for (const machine of result.items) {
+            if (ids.delete(machine.id)) found.push(machine);
+          }
+          page++;
+        } while (ids.size > 0 && (page - 1) * 500 < total);
+        if (ids.size > 0) throw new Error("preset targets missing");
+        setTargets(found);
+        setPresetResult({ preset: preset!, status: "ok" });
+      } catch {
+        if (!cancelled) setPresetResult({ preset: preset!, status: "error" });
+      }
+    }
+    void loadPreset();
+    return () => {
+      cancelled = true;
+    };
+  }, [preset]);
 
   const pkg = useMemo(
     () => (packages.status === "ok" ? packages.data.items.find((p) => p.id === packageId) : undefined),
@@ -153,6 +177,23 @@ export function NewActionPage() {
       {error && (
         <div className="alert alert-danger" role="alert">
           {error}
+        </div>
+      )}
+      {presetStatus === "error" && (
+        <div className="alert alert-danger" role="alert">
+          {t("actions.wizard.presetError")}
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              const next = new URLSearchParams(params);
+              next.delete("machines");
+              setTargets([]);
+              setParams(next, { replace: true });
+            }}
+          >
+            {t("actions.wizard.resetTargets")}
+          </button>
         </div>
       )}
       <form className="stack" onSubmit={(e) => void submit(e)}>
@@ -265,7 +306,11 @@ export function NewActionPage() {
             <h2>{t("actions.wizard.targets", { count: targets.length })}</h2>
           </div>
           <div className="card-body stack">
-            <MachinePicker selected={targets} onAdd={(m) => setTargets((ts) => [...ts, m])} />
+            {presetStatus === "loading" ? (
+              <p className="muted">{t("common.loading")}</p>
+            ) : (
+              <MachinePicker selected={targets} onAdd={(m) => setTargets((ts) => [...ts, m])} />
+            )}
             {groups.status === "ok" && groups.data.items.length > 0 && (
               <fieldset className="day-picker">
                 <legend>{t("actions.wizard.groups")}</legend>
@@ -450,6 +495,7 @@ export function NewActionPage() {
             className="btn btn-primary"
             disabled={
               busy ||
+              presetStatus !== "ok" ||
               !allowed ||
               (targets.length === 0 && groupIds.length === 0 && !allMachines) ||
               Boolean(mismatch) ||
