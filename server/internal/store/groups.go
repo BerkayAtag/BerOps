@@ -64,6 +64,13 @@ var groupOps = map[string][]string{
 	"risk":          {"gte"},
 }
 
+// tagEquals, etiketi büyük/küçük harf duyarsız ve veritabanı yerelinden bağımsız karşılaştıran
+// SQL koşuludur (machine_tags_tag_idx ile aynı ifade).
+func tagEquals(column, param string) string {
+	fold := func(v string) string { return "lower(translate(" + v + `, 'İı', 'ii') COLLATE "und-x-icu")` }
+	return fold(column) + " = " + fold(param+"::text")
+}
+
 // TagPattern, etiketlerin izin verilen biçimidir (veritabanı kısıtıyla aynı).
 var TagPattern = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N} ._-]{0,39}$`)
 
@@ -154,7 +161,7 @@ func conditionSQL(c GroupCondition, arg func(any) string) string {
 	case "ad_ou":
 		return scopeCond("m.ad_ou", []string{v}, arg)
 	case "tag":
-		return "EXISTS (SELECT 1 FROM machine_tags t WHERE t.machine_id = m.id AND lower(t.tag) = lower(" + arg(v) + "))"
+		return "EXISTS (SELECT 1 FROM machine_tags t WHERE t.machine_id = m.id AND " + tagEquals("t.tag", arg(v)) + ")"
 	case "app":
 		base := "SELECT 1 FROM installed_apps a WHERE a.machine_id = m.id AND a.name ILIKE " + arg(like(c.Name))
 		switch c.Op {

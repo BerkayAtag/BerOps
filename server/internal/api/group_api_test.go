@@ -79,6 +79,16 @@ func TestGroupsTagsAndTargeting(t *testing.T) {
 	if out["total"].(float64) != 1 {
 		t.Errorf("etiket süzgeci = %v", out["total"])
 	}
+	// Veritabanı yereli ne olursa olsun Türkçe ve ASCII harfler aynı şekilde eşleşir.
+	resp, _ = admin.do("PUT", "/api/v1/machines/"+ids[0]+"/tags", map[string]any{"tags": []string{"sunucu", "İzmir", "ÇAĞRI", "INFO"}}, true)
+	expectStatus(t, resp, 200, "Türkçe etiket")
+	for _, q := range []string{"%C4%B0ZM%C4%B0R", "%C3%A7a%C4%9Fr%C4%B1", "info"} {
+		resp, out = ro.do("GET", "/api/v1/machines?tag="+q, nil, false)
+		expectStatus(t, resp, 200, "etikete göre "+q)
+		if out["total"].(float64) != 1 {
+			t.Errorf("etiket süzgeci %s = %v", q, out["total"])
+		}
+	}
 	resp, out = ro.do("GET", "/api/v1/machines?group_id="+dyn["id"].(string), nil, false)
 	expectStatus(t, resp, 200, "gruba göre")
 	if out["total"].(float64) != 1 {

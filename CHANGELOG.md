@@ -5,6 +5,15 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) esas alınara
 
 ## [Yayımlanmamış]
 
+## [1.4.1] — 2026-12-29
+
+### Düzeltildi
+
+- Veri akışı duran paket indirmesi sonsuza kadar beklemiyor; zaman aşımına uğruyor ve kaldığı yerden sürdürülebiliyor.
+- Kısmi indirmede hatalı `Content-Range` yanıtı reddediliyor.
+- Yeni aksiyon sayfasında ilk 500 kaydın dışındaki ön seçili makineler artık hedeften sessizce düşmüyor.
+- `C` yereliyle kurulmuş PostgreSQL'de Türkçe karakterli etiket kaydı sunucu hatası vermiyor; etiket eşleşmesi yerelden bağımsız.
+
 ## [1.4.0] — 2026-12-28
 
 ### Eklendi

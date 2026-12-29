@@ -242,7 +242,7 @@ func (s *Store) ListMachinesFiltered(ctx context.Context, f MachineFilter) ([]Ma
 		where = append(where, GroupCond(f.Group, arg))
 	}
 	if t := strings.TrimSpace(f.Tag); t != "" {
-		where = append(where, "EXISTS (SELECT 1 FROM machine_tags mt WHERE mt.machine_id = m.id AND lower(mt.tag) = lower("+arg(t)+"))")
+		where = append(where, "EXISTS (SELECT 1 FROM machine_tags mt WHERE mt.machine_id = m.id AND "+tagEquals("mt.tag", arg(t))+")")
 	}
 	if f.Online != nil {
 		if *f.Online {
