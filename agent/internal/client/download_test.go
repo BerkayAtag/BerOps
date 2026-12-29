@@ -124,3 +124,40 @@ func TestPackageDownloadProgressExtendsIdleTimeout(t *testing.T) {
 		t.Fatalf("indirilen içerik = %q, hata = %v", content, err)
 	}
 }
+
+func TestPackageDownloadResumesAfterStall(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Range") == "bytes=3-" {
+			w.Header().Set("Content-Range", "bytes 3-5/6")
+			w.WriteHeader(http.StatusPartialContent)
+			_, _ = w.Write([]byte("def"))
+			return
+		}
+		if r.Header.Get("Range") != "" {
+			t.Errorf("beklenmeyen Range: %q", r.Header.Get("Range"))
+		}
+		_, _ = w.Write([]byte("abc"))
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+	u, _ := url.Parse(server.URL)
+	hc := server.Client()
+	hc.Timeout = 200 * time.Millisecond
+	c := &Client{base: u, http: hc}
+	dest := filepath.Join(t.TempDir(), "package")
+	if err := c.DownloadPackage(context.Background(), "package", "action", dest); err == nil {
+		t.Fatal("duran ilk indirme hata döndürmeli")
+	}
+	part, err := os.ReadFile(dest + ".part")
+	if err != nil || string(part) != "abc" {
+		t.Fatalf("kısmi dosya = %q, hata = %v", part, err)
+	}
+	if err := c.DownloadPackage(context.Background(), "package", "action", dest); err != nil {
+		t.Fatalf("indirme sürdürülemedi: %v", err)
+	}
+	got, err := os.ReadFile(dest)
+	if err != nil || string(got) != "abcdef" {
+		t.Fatalf("indirilen içerik = %q, hata = %v", got, err)
+	}
+}
