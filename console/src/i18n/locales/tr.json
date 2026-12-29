@@ -1364,6 +1364,7 @@
     "uploadOwn": "Listede olmayan bir paketi kendiniz yükleyebilirsiniz."
   },
   "remediation": {
+    "confirmTargets": "{{name}} için iyileştirme gönderilsin mi? Hedef: {{scope}}. Yalnızca uygun makinelere uygulanır.",
     "title": "İyileştirme",
     "subtitle": "Eski uygulamalar ve eksik güncellemeler sürekli izlenir. Açık politikalar paketi hazırlayıp kendiliğinden dağıtır.",
     "run": "Şimdi denetle",

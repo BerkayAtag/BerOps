@@ -1364,6 +1364,7 @@
     "uploadOwn": "You can upload a package that is not listed."
   },
   "remediation": {
+    "confirmTargets": "Send remediation for {{name}}? Target: {{scope}}. Only applicable machines will receive it.",
     "title": "Remediation",
     "subtitle": "Outdated apps and missing updates are watched continuously. Active policies prepare the package and deploy it on their own.",
     "run": "Check now",

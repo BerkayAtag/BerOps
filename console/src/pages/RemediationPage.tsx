@@ -6,6 +6,7 @@ import { useApi } from "../api/useApi";
 import { useAuth } from "../auth/AuthProvider";
 import { KevBadge, PlatformIcon, RiskBadge, SeverityBadge } from "../components/Badges";
 import { BuildPill } from "../components/BuildPill";
+import { DeployForm } from "./CatalogPage";
 import { formatNumber, formatRelative } from "../format";
 
 const NEW_RULES: PolicyRules = {
@@ -282,7 +283,7 @@ export function RemediationPage() {
   const [resp, reload] = useApi<{ items: Need[]; vulnerable: number }>("/api/v1/remediation/needs");
   const [onlyVulnerable, setOnlyVulnerable] = useState(true);
   const [q, setQ] = useState("");
-  const [sent, setSent] = useState<Record<string, boolean>>({});
+  const [selected, setSelected] = useState<Need | null>(null);
   const [notice, setNotice] = useState<{ kind: "info" | "danger"; text: string } | null>(null);
   const [limit, setLimit] = useState(50);
   const items = resp.status === "ok" ? resp.data.items : [];
@@ -304,27 +305,6 @@ export function RemediationPage() {
     can(n.kind === "patch" ? "actions.deploy_patch" : "actions.deploy_package") &&
     n.machines > 0 &&
     !(n.kind === "patch" && n.platform === "darwin");
-
-  async function fix(n: Need) {
-    if (!window.confirm(t("remediation.confirmFix", { name: n.name, count: n.machines }))) return;
-    setNotice(null);
-    try {
-      const r = await api<{ machines: number }>("/api/v1/catalog/deploy", {
-        method: "POST",
-        body: {
-          id: n.kind === "patch" ? `msu:${n.id}` : n.id,
-          all_machines: true,
-          update: n.kind === "app",
-          respect_windows: true,
-        },
-      });
-      setSent((s) => ({ ...s, [n.id]: true }));
-      setNotice({ kind: "info", text: t("catalog.queued", { name: n.name, count: r.machines }) });
-      window.setTimeout(reload, 1000);
-    } catch (err) {
-      setNotice({ kind: "danger", text: errorText(t, err) });
-    }
-  }
 
   return (
     <div className="page">
@@ -394,6 +374,27 @@ export function RemediationPage() {
             {t("remediation.onlyVulnerable")}
           </label>
         </div>
+        {selected && canFix(selected) && (
+          <section
+            className="card stack"
+            ref={(el) => {
+              el?.scrollIntoView?.({ block: "nearest" });
+            }}
+          >
+            <h3>{selected.name}</h3>
+            <DeployForm
+              key={`${selected.kind}-${selected.id}`}
+              remediation={selected.kind}
+              item={{ ...selected, id: selected.kind === "patch" ? `msu:${selected.id}` : selected.id }}
+              onCancel={() => setSelected(null)}
+              onDone={(count) => {
+                setNotice({ kind: "info", text: t("catalog.queued", { name: selected.name, count }) });
+                setSelected(null);
+                window.setTimeout(reload, 1000);
+              }}
+            />
+          </section>
+        )}
         <div className="table-wrap">
           <table className="table" aria-label={t("remediation.needs")}>
             <thead>
@@ -475,10 +476,13 @@ export function RemediationPage() {
                       <button
                         type="button"
                         className="btn btn-primary btn-sm"
-                        disabled={sent[n.id]}
-                        onClick={() => void fix(n)}
+                        disabled={!!selected}
+                        onClick={() => {
+                          setNotice(null);
+                          setSelected(n);
+                        }}
                       >
-                        {t(sent[n.id] ? "remediation.sent" : "remediation.fix")}
+                        {t("remediation.fix")}
                       </button>
                     )}
                     {n.kind === "patch" && n.platform === "darwin" && (
