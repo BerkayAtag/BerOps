@@ -183,3 +183,43 @@ func TestPackageDownloadRejectsWrongContentRange(t *testing.T) {
 		t.Fatalf("kısmi dosya değişmemeli: %q, hata = %v", part, err)
 	}
 }
+
+func TestPackageDownloadRejectsMalformedContentRange(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Range", "bytes 3-invalid")
+		w.WriteHeader(http.StatusPartialContent)
+		_, _ = w.Write([]byte("def"))
+	}))
+	defer server.Close()
+	u, _ := url.Parse(server.URL)
+	c := &Client{base: u, http: server.Client()}
+	dest := filepath.Join(t.TempDir(), "package")
+	if err := os.WriteFile(dest+".part", []byte("abc"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.DownloadPackage(context.Background(), "package", "action", dest); err == nil {
+		t.Fatal("geçersiz Content-Range reddedilmeli")
+	}
+}
+
+func TestValidContentRange(t *testing.T) {
+	for _, tc := range []struct {
+		value  string
+		offset int64
+		length int64
+		want   bool
+	}{
+		{"bytes 3-5/6", 3, 3, true},
+		{"bytes 3-5/*", 3, -1, true},
+		{"bytes 3-invalid", 3, 3, false},
+		{"bytes 3-2/6", 3, 0, false},
+		{"bytes 3-6/6", 3, 4, false},
+		{"bytes 3-5/6", 3, 2, false},
+		{"bytes 3-5/6", 0, 3, false},
+		{"bytes 9223372036854775808-9223372036854775809/*", 3, -1, false},
+	} {
+		if got := validContentRange(tc.value, tc.offset, tc.length); got != tc.want {
+			t.Errorf("%q: sonuç %v, beklenen %v", tc.value, got, tc.want)
+		}
+	}
+}

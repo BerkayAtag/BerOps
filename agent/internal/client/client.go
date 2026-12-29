@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -305,6 +307,27 @@ func (r progressReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
+var contentRangePattern = regexp.MustCompile(`^bytes ([0-9]+)-([0-9]+)/([0-9]+|\*)$`)
+
+func validContentRange(value string, offset, contentLength int64) bool {
+	m := contentRangePattern.FindStringSubmatch(value)
+	if m == nil || offset <= 0 {
+		return false
+	}
+	start, e1 := strconv.ParseInt(m[1], 10, 64)
+	end, e2 := strconv.ParseInt(m[2], 10, 64)
+	if e1 != nil || e2 != nil || start != offset || end < start {
+		return false
+	}
+	if m[3] != "*" {
+		total, err := strconv.ParseInt(m[3], 10, 64)
+		if err != nil || end >= total {
+			return false
+		}
+	}
+	return contentLength < 0 || end-start == contentLength-1
+}
+
 // DownloadPackage, paket dosyasını dest yoluna indirir. Kesilen indirme dest.part dosyasından
 // kaldığı yerden sürdürülür; sunucu istemci başına hız sınırını uygular. İndirme toplam süresi
 // sınırsızdır, ancak veri akışı istemci zaman aşımı boyunca durursa bağlantı sonlandırılır.
@@ -345,7 +368,7 @@ func (c *Client) DownloadPackage(ctx context.Context, packageID, actionID, dest 
 	flags := os.O_CREATE | os.O_WRONLY
 	switch resp.StatusCode {
 	case http.StatusPartialContent:
-		if offset == 0 || !strings.HasPrefix(resp.Header.Get("Content-Range"), fmt.Sprintf("bytes %d-", offset)) {
+		if !validContentRange(resp.Header.Get("Content-Range"), offset, resp.ContentLength) {
 			return fmt.Errorf("paket yanıtındaki bayt aralığı geçersiz")
 		}
 		flags |= os.O_APPEND
