@@ -5,6 +5,7 @@ package hostinfo
 import (
 	"net"
 	"os"
+	"path/filepath"
 	"runtime"
 	"sort"
 	"sync"
@@ -50,6 +51,13 @@ func (c *Collector) Collect() protocol.HostInfo {
 
 	hostname, _ := os.Hostname()
 	caps := []string{protocol.CapabilityTerminal}
+	if c.platform == "windows" {
+		if exe, err := os.Executable(); err == nil {
+			if f, err := os.Stat(filepath.Join(filepath.Dir(exe), "BerOps-Prompt.exe")); err == nil && f.Mode().IsRegular() {
+				caps = append(caps, protocol.JobInteractive)
+			}
+		}
+	}
 	if protocol.AgentUpdateInstaller(c.platform) != "" {
 		caps = append(caps, protocol.CapabilityUpdateAgent)
 	}

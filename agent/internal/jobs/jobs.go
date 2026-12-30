@@ -317,7 +317,7 @@ func (r *Runner) run(ctx context.Context, job *protocol.Job) {
 	}
 
 	spec := Spec{Shell: job.Shell, Command: job.Command, Timeout: time.Duration(job.TimeoutSeconds) * time.Second, WorkDir: work}
-	if job.Kind == protocol.JobDeployPackage {
+	if job.Kind == protocol.JobDeployPackage || (job.Kind == protocol.JobInteractive && job.Prompt.Operation == protocol.JobDeployPackage) {
 		file, ok := r.download(ctx, job)
 		if !ok {
 			return
@@ -327,7 +327,31 @@ func (r *Runner) run(ctx context.Context, job *protocol.Job) {
 	}
 
 	r.setJournal(job, protocol.TargetRunning, nil, false)
-	_ = r.report(ctx, job.ID, protocol.JobStatusRequest{Status: protocol.TargetRunning})
+	if job.Kind == protocol.JobInteractive {
+		if err := r.prompt(ctx, job); err != nil || ctx.Err() != nil || !r.now().Before(job.ExpiresAt) {
+			msg := "iş artık geçerli değil"
+			if err != nil {
+				msg = err.Error()
+			}
+			r.finish(ctx, job, protocol.JobStatusRequest{Status: protocol.TargetFailed, Error: msg})
+			return
+		}
+		if job.Prompt.Operation != protocol.JobDeployPackage {
+			if job.Prompt.Operation == protocol.JobRestart {
+				// Sonuç komuttan önce yazılır; yoksa açılışta iş yeniden çalışıp döngüye girebilir.
+				r.setJournal(job, protocol.TargetSucceeded, &protocol.JobStatusRequest{Status: protocol.TargetSucceeded}, false)
+				// Hizmet durursa (kapanış) günlükteki sonuç açılışta bildirilir.
+				if err := restartAndWait(ctx, requestRestart, 3*time.Minute); ctx.Err() == nil {
+					r.finish(ctx, job, protocol.JobStatusRequest{Status: protocol.TargetFailed, Error: err.Error()})
+				}
+				return
+			}
+			r.finish(ctx, job, protocol.JobStatusRequest{Status: protocol.TargetSucceeded})
+			return
+		}
+	} else {
+		_ = r.report(ctx, job.ID, protocol.JobStatusRequest{Status: protocol.TargetRunning})
+	}
 	res := r.Exec(ctx, spec)
 	rep := protocol.JobStatusRequest{Status: protocol.TargetFailed, Stdout: res.Stdout, Stderr: res.Stderr}
 	if res.Err != nil {

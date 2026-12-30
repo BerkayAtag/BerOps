@@ -30,7 +30,8 @@ export function ActionsPage() {
     can("actions.deploy_package") ||
     can("actions.run_command") ||
     can("agents.manage") ||
-    can("actions.deploy_patch");
+    can("actions.deploy_patch") ||
+    can("machines.manage");
 
   const columns = useMemo(
     () => [

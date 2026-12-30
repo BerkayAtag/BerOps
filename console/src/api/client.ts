@@ -407,7 +407,15 @@ export type TargetStatus =
 export interface Action {
   id: string;
   name: string;
-  kind: "deploy_package" | "run_command" | "deploy_patch" | "restart" | "collect_logs" | "update_agent";
+  kind:
+    | "deploy_package"
+    | "run_command"
+    | "deploy_patch"
+    | "restart"
+    | "collect_logs"
+    | "update_agent"
+    | "notice";
+  prompt?: import("../components/prompt").Prompt;
   package_id: string | null;
   package_name: string;
   package_version: string;

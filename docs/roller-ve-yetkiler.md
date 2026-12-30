@@ -1,5 +1,7 @@
 # Roller ve Yetkiler
 
+1.7.0 — `notice`: `machines.manage`; `restart`: `actions.deploy_patch`, `force=true` ayrıca `machines.manage`; kurulum bildirimi: `actions.deploy_package`. Her hedefte Windows ve `interactive` gerekir. / Each step requires its own permission and a Windows agent with interactive capability. Forced restart requires both permissions.
+
 `GET /api/v1/actions/{id}/baseline`: `machines.read`, kaynak işin makine kapsamı ve her adım için ilgili `actions.deploy_package`, `actions.deploy_patch` veya `actions.run_command` izni gerekir. Yeni gönderim bütün denetimlerden tekrar geçer.
 
 EN: Reading a baseline requires machine visibility and the deployment permission for each step. Resubmission repeats all authorization and approval checks.

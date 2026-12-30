@@ -1,5 +1,9 @@
 # Varsayımlar ve Kararlar
 
+1.7.0: Aksiyonlar → Yeni aksiyon → Toplu paket → Bilgilendirme notu tek başına gönderilebilir. Yeniden başlatma adımı: 60–3600 sn, 0–5 erteleme (1–240 dk). Zorlama seçilmediyse süre sonunda işlem yapılmaz. Zorlama kaydedilmemiş verileri kaybettirebilir. Onaylanan veya zorlanan yeniden başlatma 60 saniyelik Windows uyarısından sonra uygulamaları kapatır. Zorunlu işlemde pencere sonlandırılsa da geri sayım sürer. Yeniden başlatma `shutdown /a` ile iptal edilirse 3 dakika sonra yine 60 saniyelik uyarıyla yinelenir; yine olmazsa iş başarısız bildirilir. Bildirim veya erteleme beklerken aynı makinenin diğer işleri sırada bekler (bilinen sınır). Başarı yeniden başlatma talebinin kabulüdür, açılış kanıtı değildir. Paket bildirimi dosya indikten sonra kurulumdan hemen önce çıkar (10–3600 sn). Not için 15 dk içinde onay gerekir. Otomatik tekrar yok. Etkin Windows konsol oturumu ve MSI yardımcısı gerekir; RDP ve macOS desteklenmez. Geri dönüş için etkileşimli kayıt varsa yükseltme öncesi yedeği kullanın.
+
+Actions → New action → Bundle: add a notice alone or a restart step. Installation countdown starts after download. Restart requires confirmation unless forced; forcing may discard unsaved work. Requires the Windows MSI helper and active console session. No automatic retries. Restore the pre-upgrade backup for rollback if interactive records exist.
+
 1.6.0: Aksiyonlar → iş ayrıntısı → Yeniden gönder, geçmiş kaydı değiştirmeden tüm adımları yeni bir taslağa alır. Hedef, zamanlama ve onay taşınmaz. Kalıcı dosya için JSON dışa aktarımı kullanın; komutlara sır yazmayın. BerAI yerel ve sürüme bağlı bilgi notları kullanır; model ağırlıkları değişmez.
 
 EN: Actions → details → Resubmit copies the ordered steps, not targets, schedule or approvals. Export JSON for archival; keep secrets out of commands. BerAI uses local versioned reference notes, not fine-tuned weights.

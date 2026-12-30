@@ -25,13 +25,20 @@ it("yeniden gönderimde eski hedefleri ve URL hedeflerini taşımaz", async () =
     if (url.endsWith("/auth/me"))
       return json({
         user: { id: "u", username: "test", role: "admin", source: "local" },
-        permissions: ["actions.run_command", "machines.read"],
+        permissions: ["actions.run_command", "machines.read", "actions.deploy_package"],
         csrf_token: "c",
       });
     if (url.endsWith("/old/baseline"))
       return json({
         name: "Pilot",
-        steps: [{ kind: "run_command", shell: "cmd", command: "hostname" }],
+        steps: [
+          { kind: "run_command", shell: "cmd", command: "hostname" },
+          {
+            kind: "deploy_package",
+            package_id: "pkg",
+            prompt: { operation: "deploy_package", seconds: 123, message: "Kurulum uyarısı" },
+          },
+        ],
         machine_ids: ["old"],
       });
     if (init?.method === "POST") throw Error("Beklenmeyen gönderim");
@@ -49,6 +56,8 @@ it("yeniden gönderimde eski hedefleri ve URL hedeflerini taşımaz", async () =
   );
   expect(await screen.findByDisplayValue("Pilot")).toBeInTheDocument();
   expect(screen.getByDisplayValue("hostname")).toBeInTheDocument();
+  expect(screen.getByDisplayValue("Kurulum uyarısı")).toBeInTheDocument();
+  expect(screen.getByDisplayValue("123")).toBeInTheDocument();
   expect(
     fetcher.mock.calls.some(([url, init]) => url.includes("page_size=500") || init?.method === "POST"),
   ).toBe(false);

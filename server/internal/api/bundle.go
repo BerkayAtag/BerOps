@@ -11,12 +11,13 @@ import (
 )
 
 type bundleStep struct {
-	Kind            string   `json:"kind"`
-	PackageID       string   `json:"package_id"`
-	Shell           string   `json:"shell"`
-	Command         string   `json:"command"`
-	Patches         []string `json:"patches"`
-	ContinueOnError bool     `json:"continue_on_error"`
+	Prompt          *protocol.Prompt `json:"prompt,omitempty"`
+	Kind            string           `json:"kind"`
+	PackageID       string           `json:"package_id"`
+	Shell           string           `json:"shell"`
+	Command         string           `json:"command"`
+	Patches         []string         `json:"patches"`
+	ContinueOnError bool             `json:"continue_on_error"`
 }
 
 // handleBaseline hedef, imza, takvim ve onayı taşımadan gönderim taslağı üretir.
@@ -38,8 +39,13 @@ func (s *Server) handleBaseline(w http.ResponseWriter, r *http.Request, sess *st
 		if !s.requirePerm(w, r, sess, kindPermission(a.Kind)) {
 			return
 		}
-		step := bundleStep{Kind: a.Kind, ContinueOnError: a.ContinueOnError}
+		step := bundleStep{Kind: a.Kind, ContinueOnError: a.ContinueOnError, Prompt: a.Prompt}
 		switch a.Kind {
+		case protocol.JobNotice, protocol.JobRestart:
+			if a.Prompt == nil {
+				writeError(w, 400, codeInvalidRequest, "Eski yeniden başlatma şablona alınamaz")
+				return
+			}
 		case protocol.JobDeployPackage:
 			if a.PackageID == nil || a.PackageName == "" {
 				writeError(w, 409, codeConflict, "Paket artık mevcut değil")
@@ -81,9 +87,15 @@ func (s *Server) createBundle(w http.ResponseWriter, r *http.Request, sess *stor
 		q := req
 		q.Steps = nil
 		q.Kind = step.Kind
+		q.Prompt = step.Prompt
 		q.Name = fmt.Sprintf("%s [%d/%d] · %s", req.Name, i+1, len(req.Steps), step.Kind)
 		q.PackageID, q.Shell, q.Command, q.Patches = "", "", "", nil
 		switch step.Kind {
+		case protocol.JobRestart, protocol.JobNotice:
+			if step.Prompt == nil || step.Command != "" || step.Shell != "" || step.PackageID != "" || len(step.Patches) > 0 {
+				writeError(w, 400, codeInvalidRequest, "Bildirim adımı geçersiz")
+				return
+			}
 		case protocol.JobDeployPackage:
 			q.PackageID = step.PackageID
 		case protocol.JobDeployPatch:

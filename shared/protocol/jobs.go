@@ -116,6 +116,7 @@ type JobPackage struct {
 // Job, ajanın çalıştıracağı iştir. Sunucunun aksiyon imza anahtarıyla imzalanır; ajan imzayı,
 // makine kimliğini ve süresini doğrulamadan hiçbir şey çalıştırmaz.
 type Job struct {
+	Prompt         *Prompt     `json:"prompt,omitempty"`
 	ID             string      `json:"id"` // aksiyon kimliği
 	Kind           string      `json:"kind"`
 	MachineID      string      `json:"machine_id"`
@@ -179,7 +180,21 @@ func (s SignedJob) Verify(pub ed25519.PublicKey, machineID string, now time.Time
 	if !now.Before(j.ExpiresAt) {
 		return nil, ErrJobExpired
 	}
+	if j.Kind != JobInteractive && j.Prompt != nil {
+		return nil, ErrInvalidJobDef
+	}
 	switch j.Kind {
+	case JobInteractive:
+		if !j.Prompt.Valid() {
+			return nil, ErrInvalidJobDef
+		}
+		if j.Prompt.Operation == JobDeployPackage {
+			if j.Package == nil || len(j.Package.SHA256) != 64 || j.Command == "" {
+				return nil, ErrInvalidJobDef
+			}
+		} else if j.Package != nil || j.Command != "" || j.Shell != "" || len(j.Patches) > 0 {
+			return nil, ErrInvalidJobDef
+		}
 	case JobDeployPackage:
 		if j.Package == nil || len(j.Package.SHA256) != 64 {
 			return nil, ErrInvalidJobDef
