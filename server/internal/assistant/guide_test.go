@@ -43,3 +43,9 @@ func TestGuide(t *testing.T) {
 		}
 	}
 }
+
+func TestVerifiedDoesNotSwallowDiagnosis(t *testing.T) {
+	if text, ok := verified("3. adım neden başarısız oldu?"); ok {
+		t.Fatal(text)
+	}
+}

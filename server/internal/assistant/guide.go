@@ -13,7 +13,7 @@ func verified(question string) (string, bool) {
 	switch {
 	case strings.Contains(q, "hedef-adım") || strings.Contains(q, "en fazla kaç adım") || strings.Contains(q, "adım sınırı"):
 		return "Bir toplu pakette en fazla 20 adım olabilir. Tek gönderimde hedef sayısı × adım sayısı en fazla 20.000 olabilir; örneğin 10 adımlı paket en çok 2.000 makineye gönderilir.", true
-	case strings.Contains(q, "adım") && strings.Contains(q, "başarısız"):
+	case strings.Contains(q, "adım") && strings.Contains(q, "başarısız") && strings.Contains(q, "devam"):
 		return "Toplu pakette ilgili adımın \"Bu adım başarısız olsa da devam et\" kutusunu işaretleyin. İşaretlenmezse sonraki adımlar yalnızca o makinede çalışmaz; diğer makineler etkilenmez.", true
 	}
 	return "", false
