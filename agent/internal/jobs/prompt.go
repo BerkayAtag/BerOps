@@ -16,7 +16,24 @@ func acceptChoice(p protocol.Prompt, code int, elapsed time.Duration) bool {
 // Kurulum ve zorunlu yeniden başlatma, pencere kapatılarak iptal edilemez.
 func dismissedMandatory(p protocol.Prompt, code int) bool {
 	mandatory := p.Operation == protocol.JobDeployPackage || (p.Operation == protocol.JobRestart && p.Force)
-	return mandatory && code != 10 && code != 12 && (code != 11 || p.Deferrals < 1)
+	return mandatory && code != 10 && (code != 11 || p.Deferrals < 1)
+}
+
+// restartAndWait başarıyla dönmez: makine kapanınca ctx iptal olur. Hâlâ çalışıyorsa komut
+// iptal edilmiştir (shutdown /a); süresiz yinelenir, o da sonuç vermezse hata döner.
+func restartAndWait(ctx context.Context, request func(context.Context, int) error, grace time.Duration) error {
+	for i, delay := range []int{60, 0} {
+		// İkinci istek "kapanış sürüyor" diye reddedilebilir; yine de beklenir.
+		if err := request(ctx, delay); err != nil && i == 0 {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(grace):
+		}
+	}
+	return errors.New("yeniden başlatma gerçekleşmedi")
 }
 
 func (r *Runner) prompt(ctx context.Context, job *protocol.Job) error {
@@ -41,7 +58,11 @@ func (r *Runner) prompt(ctx context.Context, job *protocol.Job) error {
 		start := time.Now()
 		code, err := showPrompt(ctx, p)
 		if err != nil {
-			return err
+			// Erteleyip oturumu kapatmak zorunlu işlemi düşürmez.
+			if p.Deferrals == job.Prompt.Deferrals || !dismissedMandatory(p, 0) {
+				return err
+			}
+			code = 0
 		}
 		if acceptChoice(p, code, time.Since(start)) {
 			return check()

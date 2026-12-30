@@ -49,11 +49,11 @@ func showPrompt(ctx context.Context, p protocol.Prompt) (int, error) {
 }
 
 // Kullanıcı onaylamış veya yönetici zorlamıştır. /f olmadan oturum açık kullanıcı varken komut
-// reddedilebilir; 60 saniyelik Windows uyarısı çalışmayı kaydetmek için son süredir.
-func requestRestart(ctx context.Context) error {
+// reddedilebilir; ilk istekteki 60 saniyelik Windows uyarısı çalışmayı kaydetmek için son süredir.
+func requestRestart(ctx context.Context, delay int) error {
 	dir, err := windows.GetSystemDirectory()
 	if err != nil {
 		return err
 	}
-	return exec.CommandContext(ctx, filepath.Join(dir, "shutdown.exe"), "/r", "/f", "/t", "60", "/c", "BerOps: çalışmanızı kaydedin. / Save your work.").Run()
+	return exec.CommandContext(ctx, filepath.Join(dir, "shutdown.exe"), "/r", "/f", "/t", strconv.Itoa(delay), "/c", "BerOps: çalışmanızı kaydedin. / Save your work.").Run()
 }

@@ -11,6 +11,6 @@ import (
 func showPrompt(context.Context, protocol.Prompt) (int, error) {
 	return 0, errors.New("bildirim desteklenmiyor")
 }
-func requestRestart(context.Context) error {
+func requestRestart(context.Context, int) error {
 	return errors.New("yeniden başlatma desteklenmiyor")
 }

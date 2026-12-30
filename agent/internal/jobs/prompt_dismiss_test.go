@@ -12,7 +12,7 @@ func TestDismissCannotCancelMandatory(t *testing.T) {
 	install := protocol.Prompt{Operation: protocol.JobDeployPackage}
 	optional := protocol.Prompt{Operation: protocol.JobRestart}
 	notice := protocol.Prompt{Operation: protocol.JobNotice}
-	for _, code := range []int{0, 1, -1} {
+	for _, code := range []int{0, 1, -1, 12} {
 		if !dismissedMandatory(forced, code) || !dismissedMandatory(install, code) {
 			t.Fatalf("zorunlu işlem iptal edilebiliyor: %d", code)
 		}
