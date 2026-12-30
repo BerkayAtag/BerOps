@@ -7,14 +7,14 @@ import (
 	"time"
 )
 
-// Yeniden başlatma iptal edilirse bekleme süresi olmadan yinelenir ve başarı bildirilmez.
+// Yeniden başlatma iptal edilirse aynı uyarıyla yinelenir ve başarı bildirilmez.
 func TestAbortedRestartIsRetriedAndFails(t *testing.T) {
 	var delays []int
 	err := restartAndWait(context.Background(), func(_ context.Context, delay int) error {
 		delays = append(delays, delay)
 		return nil
 	}, time.Millisecond)
-	if err == nil || len(delays) != 2 || delays[0] != 60 || delays[1] != 0 {
+	if err == nil || len(delays) != 2 || delays[0] != 60 || delays[1] != 60 {
 		t.Fatalf("err=%v gecikmeler=%v", err, delays)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

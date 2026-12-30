@@ -20,9 +20,9 @@ func dismissedMandatory(p protocol.Prompt, code int) bool {
 }
 
 // restartAndWait başarıyla dönmez: makine kapanınca ctx iptal olur. Hâlâ çalışıyorsa komut
-// iptal edilmiştir (shutdown /a); süresiz yinelenir, o da sonuç vermezse hata döner.
+// iptal edilmiştir (shutdown /a); aynı uyarıyla yinelenir, o da sonuç vermezse hata döner.
 func restartAndWait(ctx context.Context, request func(context.Context, int) error, grace time.Duration) error {
-	for i, delay := range []int{60, 0} {
+	for i, delay := range []int{60, 60} {
 		// İkinci istek "kapanış sürüyor" diye reddedilebilir; yine de beklenir.
 		if err := request(ctx, delay); err != nil && i == 0 {
 			return err
