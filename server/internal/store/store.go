@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -28,6 +29,9 @@ var ErrNotFound = errors.New("kayıt bulunamadı")
 // ErrConflict, benzersizlik kısıtı ihlal edildiğinde döner.
 var ErrConflict = errors.New("kayıt zaten var")
 
+// openTimeout, tek bir bağlantı denemesinin üst sınırıdır.
+const openTimeout = 15 * time.Second
+
 // Store, veritabanı bağlantı havuzunu sarar.
 type Store struct {
 	pool *pgxpool.Pool
@@ -43,7 +47,10 @@ func Open(ctx context.Context, url string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("veritabanına bağlanılamadı: %w", err)
 	}
-	if err := pool.Ping(ctx); err != nil {
+	// Yanıt vermeyen adres işletim sisteminin uzun TCP süresine bırakılmaz.
+	pingCtx, cancel := context.WithTimeout(ctx, openTimeout)
+	defer cancel()
+	if err := pool.Ping(pingCtx); err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("veritabanına bağlanılamadı: %w", err)
 	}

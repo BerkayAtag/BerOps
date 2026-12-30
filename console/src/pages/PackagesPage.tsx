@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router";
 import { apiUpload, errorKey, type Installer, type Package } from "../api/client";
 import { useApi } from "../api/useApi";
 import { useAuth } from "../auth/AuthProvider";
+import { ActionLink } from "../components/ActionLink";
 import { PlatformIcon } from "../components/Badges";
 import { DataTable } from "../components/DataTable";
 import { columnHelper } from "../components/tableFeatures";
@@ -200,6 +201,7 @@ export function PackagesPage() {
   const { t, i18n } = useTranslation();
   const { can } = useAuth();
   const navigate = useNavigate();
+  const canDeploy = can("actions.deploy_package");
   const [platform, setPlatform] = useState("");
   const [search, setSearch] = useState("");
   const [showUpload, setShowUpload] = useState(false);
@@ -245,8 +247,25 @@ export function PackagesPage() {
         header: t("packages.col.created"),
         cell: (c) => formatDate(c.getValue(), i18n.language),
       }),
+      ...(canDeploy
+        ? [
+            col.display({
+              id: "send",
+              header: "",
+              cell: (c) => (
+                <ActionLink
+                  className="btn btn-ghost btn-sm"
+                  to={`/aksiyonlar/yeni?kind=deploy_package&package=${c.row.original.id}`}
+                  aria-label={t("window.sendNamed", { name: c.row.original.name })}
+                >
+                  {t("window.send")}
+                </ActionLink>
+              ),
+            }),
+          ]
+        : []),
     ],
-    [t, i18n.language],
+    [t, i18n.language, canDeploy],
   );
 
   return (

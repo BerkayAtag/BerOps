@@ -15,6 +15,7 @@ import {
 } from "../api/client";
 import { useApi } from "../api/useApi";
 import { useAuth } from "../auth/AuthProvider";
+import { ActionLink } from "../components/ActionLink";
 import {
   CvssBadge,
   KevBadge,
@@ -140,14 +141,17 @@ export function MachineDetailPage() {
             </Link>
           )}
           {m.status === "active" && can("actions.deploy_package") && (
-            <Link className="btn btn-ghost" to={`/aksiyonlar/yeni?kind=deploy_package&machines=${m.id}`}>
+            <ActionLink
+              className="btn btn-ghost"
+              to={`/aksiyonlar/yeni?kind=deploy_package&machines=${m.id}`}
+            >
               {t("machine.deploy")}
-            </Link>
+            </ActionLink>
           )}
           {m.status === "active" && can("actions.run_command") && (
-            <Link className="btn btn-ghost" to={`/aksiyonlar/yeni?kind=run_command&machines=${m.id}`}>
+            <ActionLink className="btn btn-ghost" to={`/aksiyonlar/yeni?kind=run_command&machines=${m.id}`}>
               {t("machine.runCommand")}
-            </Link>
+            </ActionLink>
           )}
           {m.status === "active" && can("actions.deploy_patch") && (
             <button type="button" className="btn btn-ghost" onClick={() => setShowRestart((v) => !v)}>

@@ -241,6 +241,12 @@ Ajanda gelen port açılmaz; WebSocket kullanılmaz (vekil sunucularla uyum içi
 
 Ayrıntılar: [katalog-ve-iyilestirme.md](katalog-ve-iyilestirme.md).
 
+### 5.6 Gönderim pencereleri, BerAI ve sunucu açılışı (1.8.0)
+
+- **Konsol:** Aksiyon ve paket gönderimi, sayfaların üzerindeki pencerelerde yapılır (en çok 5). Taslaklar yalnız tarayıcı belleğindedir; sayfa yenilenirse kaybolur.
+- **BerAI** (`server/internal/assistant/`): İstek süzgeci → gömülü komut kataloğu ve ürün rehberinde geri getirim → gerekirse yerel model → çıktı denetimi (değiştirici komut uyarısı, sözdizimi uyarısı). Hiçbir komut çalıştırılmaz.
+- **Açılış:** Sunucu, geçici veritabanı hatalarında PostgreSQL'i artan aralıklarla bekler (en çok 15 dakika), ardından migration'ları uygular. Kalıcı hatada hemen durur.
+
 ## 6. Veritabanı şeması
 
 Şema aşamalarla genişler. Her aşama yeni numaralı migration ekler (`server/internal/store/migrations/`).

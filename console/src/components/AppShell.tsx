@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { NavLink, useLocation } from "react-router";
 import { errorKey, type Me } from "../api/client";
 import { useAuth } from "../auth/AuthProvider";
+import { ActionWindows } from "./ActionWindows";
 import { LanguageToggle } from "./LanguageToggle";
 import { Logo } from "./Logo";
 import { BerAI } from "./BerAI";
@@ -42,96 +43,98 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   );
 
   return (
-    <div className="shell">
-      <header className="topbar">
-        <button
-          type="button"
-          className="icon-btn nav-toggle"
-          aria-label={t("common.menu")}
-          aria-expanded={navOpen}
-          onClick={() => setNavOpen((v) => !v)}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 7h16M4 12h16M4 17h16" />
-          </svg>
-        </button>
-        <Logo />
-        <div className="topbar-spacer" />
-        {can("machines.read") && <BerAI />}
-        <LanguageToggle />
-        <ThemeToggle />
-        <NavLink to="/hesap" className="user-chip">
-          <span className="user-avatar" aria-hidden="true">
-            {name.slice(0, 1).toLocaleUpperCase("tr-TR")}
-          </span>
-          <span className="user-meta">
-            <span className="user-name">{name}</span>
-            <span className={`role-badge role-${me.user.role}`}>{t(`roles.${me.user.role}`)}</span>
-          </span>
-        </NavLink>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          disabled={loggingOut}
-          onClick={() => void handleLogout()}
-        >
-          {t("common.logout")}
-        </button>
-      </header>
-      <nav className={`sidebar${navOpen ? " open" : ""}`} aria-label={t("nav.label")}>
-        <ul>
-          {SECTIONS.map((s) => {
-            const first = visible(s.tabs)[0];
-            if (!first) return null;
-            const active = section?.key === s.key;
-            return (
-              <li key={s.key}>
-                <NavLink
-                  to={first.to}
-                  className={active ? "active" : undefined}
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => setNavOpen(false)}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d={s.icon} />
-                  </svg>
-                  <span>{t(`nav.section.${s.key}`)}</span>
-                </NavLink>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-      <main className="content">
-        {logoutError && <p role="alert">{t(logoutError, { defaultValue: t("errors.unknown") })}</p>}
-        {settings ? (
-          <div className="settings-layout">
-            <nav className="settings-nav" aria-label={t("nav.section.settings")}>
-              {SETTINGS_GROUPS.map((g) => {
-                const list = visible(section.tabs).filter((x) => x.group === g);
-                return (
-                  list.length > 0 && (
-                    <div key={g}>
-                      <p>{t(`nav.settingsGroup.${g}`)}</p>
-                      {list.map(tabLink)}
-                    </div>
-                  )
-                );
-              })}
-            </nav>
-            <div>{children}</div>
-          </div>
-        ) : (
-          <>
-            {tabs.length > 1 && (
-              <nav className="section-tabs" aria-label={t(`nav.section.${section!.key}`)}>
-                {tabs.map(tabLink)}
+    <ActionWindows key={me.user.id}>
+      <div className="shell">
+        <header className="topbar">
+          <button
+            type="button"
+            className="icon-btn nav-toggle"
+            aria-label={t("common.menu")}
+            aria-expanded={navOpen}
+            onClick={() => setNavOpen((v) => !v)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+          <Logo />
+          <div className="topbar-spacer" />
+          {can("machines.read") && <BerAI />}
+          <LanguageToggle />
+          <ThemeToggle />
+          <NavLink to="/hesap" className="user-chip">
+            <span className="user-avatar" aria-hidden="true">
+              {name.slice(0, 1).toLocaleUpperCase("tr-TR")}
+            </span>
+            <span className="user-meta">
+              <span className="user-name">{name}</span>
+              <span className={`role-badge role-${me.user.role}`}>{t(`roles.${me.user.role}`)}</span>
+            </span>
+          </NavLink>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={loggingOut}
+            onClick={() => void handleLogout()}
+          >
+            {t("common.logout")}
+          </button>
+        </header>
+        <nav className={`sidebar${navOpen ? " open" : ""}`} aria-label={t("nav.label")}>
+          <ul>
+            {SECTIONS.map((s) => {
+              const first = visible(s.tabs)[0];
+              if (!first) return null;
+              const active = section?.key === s.key;
+              return (
+                <li key={s.key}>
+                  <NavLink
+                    to={first.to}
+                    className={active ? "active" : undefined}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setNavOpen(false)}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d={s.icon} />
+                    </svg>
+                    <span>{t(`nav.section.${s.key}`)}</span>
+                  </NavLink>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <main className="content">
+          {logoutError && <p role="alert">{t(logoutError, { defaultValue: t("errors.unknown") })}</p>}
+          {settings ? (
+            <div className="settings-layout">
+              <nav className="settings-nav" aria-label={t("nav.section.settings")}>
+                {SETTINGS_GROUPS.map((g) => {
+                  const list = visible(section.tabs).filter((x) => x.group === g);
+                  return (
+                    list.length > 0 && (
+                      <div key={g}>
+                        <p>{t(`nav.settingsGroup.${g}`)}</p>
+                        {list.map(tabLink)}
+                      </div>
+                    )
+                  );
+                })}
               </nav>
-            )}
-            {children}
-          </>
-        )}
-      </main>
-    </div>
+              <div>{children}</div>
+            </div>
+          ) : (
+            <>
+              {tabs.length > 1 && (
+                <nav className="section-tabs" aria-label={t(`nav.section.${section!.key}`)}>
+                  {tabs.map(tabLink)}
+                </nav>
+              )}
+              {children}
+            </>
+          )}
+        </main>
+      </div>
+    </ActionWindows>
   );
 }

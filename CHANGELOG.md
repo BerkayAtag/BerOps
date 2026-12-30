@@ -5,6 +5,13 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) esas alınara
 
 ## [Yayımlanmamış]
 
+## [1.8.0] — 2026-12-31
+
+- Aksiyon ve paket gönderimi küçültülebilir, sekmeli pencerede açılır: İçerik, Hedef, Zamanlama ve yürütme, Kullanıcı bildirimi, Yeniden başlatma, Özet (sekmeler aksiyon türüne göre görünür). Küçültülen taslaklar alttaki dock'ta bekler; hazır mesaj ve süre seçenekleri ile kullanıcı penceresi önizlemesi eklendi.
+- BerAI: 185 görevlik doğrulanmış CMD/PowerShell kataloğu, geri getirim, değiştirici komut uyarısı, zararlı istek reddi ve geniş ürün rehberi. Model ağırlıkları eğitilmedi; PowerShell komutları çalıştırılarak doğrulanmadı.
+- Düzeltme: Sunucu açılışta PostgreSQL'i bekler (en çok 15 dakika); bilgisayar yeniden başladığında veritabanı geç hazır olunca servis artık durmaz.
+- EN: Actions and package deployments open in minimizable, tabbed windows with a draft dock, ready-made messages and durations, and a preview. BerAI adds a validated 185-task CMD/PowerShell catalog, retrieval, warnings for changing commands, refusal of harmful requests and a broader product guide; model weights were not trained and PowerShell commands were not verified by execution. Fixed: the server waits for PostgreSQL at startup instead of stopping after a reboot.
+
 ## [1.7.0] — 2026-12-30
 
 - Windows MSI ajanında bilgilendirme, kurulum öncesi geri sayım ve ertelenebilir yeniden başlatma. Zorlama varsayılan olarak kapalıdır.

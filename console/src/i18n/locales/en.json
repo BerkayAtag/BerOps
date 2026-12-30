@@ -7,7 +7,79 @@
     "minutes": "Minutes per deferral",
     "force": "Force restart at timeout. Unsaved work may be lost.",
     "install": "Show countdown and Start now before installation",
-    "hint": "Requires an active Windows console session. Automatic retries are disabled."
+    "hint": "Requires an active Windows console session. Automatic retries are disabled.",
+    "templatesLabel": "Message templates",
+    "replace": "Replace your message with the template?",
+    "preview": "What the user will see",
+    "total": "Longest deferral: {{defer}} · Total with countdowns: {{total}}",
+    "problem": {
+      "message": "enter a message (500 characters max)",
+      "seconds": "enter a valid countdown (3600 s max)",
+      "deferrals": "deferrals 0–5",
+      "minutes": "deferral length 1–240 minutes",
+      "window": "countdowns and deferrals exceed the {{hours}}-hour validity"
+    },
+    "templates": {
+      "notice": {
+        "a": {
+          "label": "Maintenance",
+          "text": "Planned maintenance is coming up. Please save your work."
+        },
+        "b": {
+          "label": "Security",
+          "text": "Security updates will be applied to your computer."
+        },
+        "c": {
+          "label": "Info",
+          "text": "A notice from IT: "
+        }
+      },
+      "deploy_package": {
+        "a": {
+          "label": "Install",
+          "text": "An application will be installed on your computer. Save your open work."
+        },
+        "b": {
+          "label": "Update",
+          "text": "An application will be updated. Please close it."
+        },
+        "c": {
+          "label": "Security",
+          "text": "A security update will be installed. Save your work and start the installation."
+        }
+      },
+      "restart": {
+        "a": {
+          "label": "Update",
+          "text": "Your computer needs to restart to finish installing updates."
+        },
+        "b": {
+          "label": "Security",
+          "text": "A restart is required for a security update. Save your work."
+        },
+        "c": {
+          "label": "Maintenance",
+          "text": "Your computer will restart for planned maintenance."
+        }
+      }
+    },
+    "screen": {
+      "title": {
+        "notice": "Information",
+        "restart": "Restart computer",
+        "deploy_package": "Package installation"
+      },
+      "button": {
+        "notice": "Got it",
+        "restart": "Restart now",
+        "deploy_package": "Start now"
+      },
+      "defer": "Defer {{minutes}} min ({{left}} left)",
+      "forced": "Save your work. Forced restart in",
+      "optional": "Restart only with confirmation. Time left",
+      "install": "Installation starts automatically in",
+      "empty": "(no message)"
+    }
   },
   "bundle": {
     "resubmit": "Resubmit",
@@ -23,7 +95,11 @@
     "load": "Select template",
     "append": "Append steps",
     "error": "Invalid template or unavailable content.",
-    "confirm": "{{name}} · {{steps}} steps\nTarget: {{scope}}\nSend now?"
+    "confirm": "{{name}} · {{steps}} steps\nTarget: {{scope}}\nSend now?",
+    "settingsIn": {
+      "notice": "Message settings are in the User notification tab.",
+      "restart": "Settings are in the Restart tab."
+    }
   },
   "ai": {
     "help": "Ask about the console. Only your question goes to the local model. Do not include secrets.",
@@ -1466,6 +1542,57 @@
       "uninstall_previous": "Replaces the old version by removing it; send it manually.",
       "installer_type": "Installed with a different installer type; send it manually.",
       "macos_system": "macOS system updates need the user's approval."
+    }
+  },
+  "window": {
+    "dock": "Minimized windows",
+    "restore": "Restore",
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "shrink": "Restore size",
+    "close": "Close",
+    "discard": "Discard the unsaved draft?",
+    "limit": "You can open at most {{max}} windows. Close one first.",
+    "targets": "{{machines}} machines, {{groups}} groups",
+    "send": "Send",
+    "sendNamed": "Send: {{name}}",
+    "incomplete": "missing or invalid",
+    "ready": "Ready to send.",
+    "missing": "Missing:",
+    "off": "Off",
+    "addRestart": "Add a restart step at the end",
+    "noNotifySteps": "No step can show a notification. Add a package or notice step in the Content tab.",
+    "noRestartSteps": "No restart step.",
+    "decrease": "{{label}}: decrease",
+    "increase": "{{label}}: increase",
+    "hours": "{{n}} h",
+    "minutes": "{{n}} min",
+    "tab": {
+      "content": "Content",
+      "target": "Targets",
+      "schedule": "Schedule and execution",
+      "notify": "User notification",
+      "restart": "Restart",
+      "summary": "Summary"
+    },
+    "problem": {
+      "settings": "The default expiry has not loaded yet; wait or enter an expiry.",
+      "permission": "you lack permission for this kind",
+      "bundleName": "bundle name",
+      "steps": "at least one step",
+      "step": "step {{n}} is incomplete",
+      "prompt": "step {{n}}: {{problem}}",
+      "package": "pick a package",
+      "command": "enter a command",
+      "loading": "loading targets",
+      "preset": "preselected targets could not be loaded",
+      "targets": "at least one machine or group",
+      "mismatch": "package platform does not match targets",
+      "timeout": "timeout 30–86400 seconds",
+      "bandwidth": "bandwidth at least 64 kbps",
+      "expires": "validity 1–720 hours",
+      "retry": "retry count 0–5",
+      "retryDelay": "retry interval 1–1440 minutes"
     }
   }
 }
