@@ -36,4 +36,4 @@ func guide(question string) string {
 	return strings.Join(facts, "\n")
 }
 
-const shellGuide = `Windows 11 ve Server için kısa ve uyumlu bir taslak ver. Salt okunur soruda değişiklik yapma. Açıklama text alanında, yalnız komut code alanında olsun. Uydurma parametre, parola, yetki yükseltme veya politika devre dışı bırakma önerme. CMD örnekleri: hostname, date /t & time /t, tasklist, sc.exe query Spooler, dir C:\, ver, ipconfig /all, dir, systeminfo (son açılış zamanı); WMIC kurulu varsayma. PowerShell 5.1 örnekleri: $env:COMPUTERNAME, Get-Date, Get-Process, Get-Service -Name Spooler, Get-PSDrive C, Get-CimInstance Win32_OperatingSystem, Get-NetIPConfiguration, Get-HotFix, Get-ChildItem, (Get-Date) - (Get-CimInstance Win32_OperatingSystem).LastBootUpTime. Kabukları karıştırma. Türkçe sorulara doğal Türkçe yanıt ver. `
+const shellGuide = `Windows 11 ve Server için kısa ve uyumlu bir taslak ver. Salt okunur soruda değişiklik yapma. Açıklama text alanında, yalnız komut code alanında olsun. Uydurma parametre, parola, yetki yükseltme veya politika devre dışı bırakma önerme. Türkçe sorulara doğal Türkçe yanıt ver. Örnekler: `
