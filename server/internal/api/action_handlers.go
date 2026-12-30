@@ -582,7 +582,7 @@ func (s *Server) prepareAction(w http.ResponseWriter, r *http.Request, sess *sto
 		protocol.JobUpdateAgent:
 	default:
 		writeError(w, http.StatusBadRequest, codeInvalidRequest,
-			"Aksiyon türü deploy_package, deploy_patch, run_command, restart, collect_logs veya update_agent olmalı")
+			"Aksiyon türü deploy_package, deploy_patch, run_command, restart, collect_logs, notice veya update_agent olmalı")
 		return
 	}
 	// Teknisyen yalnızca kütüphanedeki paketleri gönderebilir; serbest komut ayrı izindir.

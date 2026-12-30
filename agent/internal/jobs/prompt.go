@@ -16,7 +16,7 @@ func acceptChoice(p protocol.Prompt, code int, elapsed time.Duration) bool {
 // Kurulum ve zorunlu yeniden başlatma, pencere kapatılarak iptal edilemez.
 func dismissedMandatory(p protocol.Prompt, code int) bool {
 	mandatory := p.Operation == protocol.JobDeployPackage || (p.Operation == protocol.JobRestart && p.Force)
-	return mandatory && code != 10 && code != 11 && code != 12
+	return mandatory && code != 10 && code != 12 && (code != 11 || p.Deferrals < 1)
 }
 
 func (r *Runner) prompt(ctx context.Context, job *protocol.Job) error {
@@ -46,8 +46,8 @@ func (r *Runner) prompt(ctx context.Context, job *protocol.Job) error {
 		if acceptChoice(p, code, time.Since(start)) {
 			return check()
 		}
-		// Hemen çöken yardımcı kullanıcıyı uyarmamıştır; yalnız görünmüş pencere sayılır.
-		if dismissedMandatory(p, code) && time.Since(start) >= 2*time.Second {
+		// Yardımcı kullanıcıya aittir ve sonlandırılabilir; son uyarıyı Windows da gösterir.
+		if dismissedMandatory(p, code) {
 			select {
 			case <-ctx.Done():
 				return ctx.Err()

@@ -27,7 +27,9 @@ internal static class Prompt {
         form.Controls.Add(new Label { Text = title, Font = new Font("Segoe UI",15,FontStyle.Bold), Bounds = new Rectangle(22,62,490,38) });
         form.Controls.Add(new TextBox { Multiline = true, ReadOnly = true, BackColor = form.BackColor, BorderStyle = BorderStyle.None,
             ScrollBars = ScrollBars.Vertical, Text = args[5], Bounds = new Rectangle(24,105,490,110) });
-        var clock = new Label { Bounds = new Rectangle(22,224,496,70), ForeColor = red };
+        if (restart) form.Controls.Add(new Label { ForeColor = SystemColors.GrayText, Bounds = new Rectangle(22,270,496,24),
+            Text = tr ? "Onaydan 60 saniye sonra uygulamalar kapatılır." : "Apps close 60 seconds after confirmation." });
+        var clock = new Label { Bounds = new Rectangle(22,224,496,44), ForeColor = red };
         form.Controls.Add(clock);
         int result = 1;
         var now = new Button { Text = notice ? (tr ? "Anladım" : "Got it") : restart ? (tr ? "Şimdi yeniden başlat" : "Restart now") : (tr ? "Şimdi başlat" : "Start now"),

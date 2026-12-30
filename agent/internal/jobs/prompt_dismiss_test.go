@@ -20,7 +20,11 @@ func TestDismissCannotCancelMandatory(t *testing.T) {
 			t.Fatalf("isteğe bağlı işlem zorlanıyor: %d", code)
 		}
 	}
+	if !dismissedMandatory(forced, 11) || !dismissedMandatory(install, 11) {
+		t.Fatal("hak yokken erteleme kodu zorunlu işlemi iptal etmemeli")
+	}
+	forced.Deferrals = 1
 	if dismissedMandatory(forced, 11) {
-		t.Fatal("erteleme kapatma sayılmamalı")
+		t.Fatal("hak varken erteleme kapatma sayılmamalı")
 	}
 }

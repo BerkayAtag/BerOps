@@ -35,21 +35,25 @@ func showPrompt(ctx context.Context, p protocol.Prompt) (int, error) {
 	cmd := exec.CommandContext(ctx, filepath.Join(filepath.Dir(path), "BerOps-Prompt.exe"), p.Operation, strconv.Itoa(p.Seconds), strconv.Itoa(p.Deferrals), strconv.Itoa(p.DeferMinutes), strconv.FormatBool(p.Force), p.Message)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Token: syscall.Token(token)}
 	cmd.Dir = filepath.Dir(path)
-	err = cmd.Run()
+	if err = cmd.Start(); err != nil {
+		return 0, errors.New("bildirim gösterilemedi")
+	}
+	// Pencere açıldıktan sonra sonlandırılması, askıya alınması veya oturum değişmesi onay sayılmaz;
+	// zorunlu işlem yine sürer (bkz. dismissedMandatory).
+	err = cmd.Wait()
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || ctx.Err() != nil || windows.WTSGetActiveConsoleSessionId() != session {
-		return 0, errors.New("bildirim gösterilemedi veya oturum değişti")
+		return 0, nil
 	}
 	return exit.ExitCode(), nil
 }
-func requestRestart(ctx context.Context, force bool) error {
+
+// Kullanıcı onaylamış veya yönetici zorlamıştır. /f olmadan oturum açık kullanıcı varken komut
+// reddedilebilir; 60 saniyelik Windows uyarısı çalışmayı kaydetmek için son süredir.
+func requestRestart(ctx context.Context) error {
 	dir, err := windows.GetSystemDirectory()
 	if err != nil {
 		return err
 	}
-	args := []string{"/r", "/t", "0"}
-	if force {
-		args = append(args, "/f")
-	}
-	return exec.CommandContext(ctx, filepath.Join(dir, "shutdown.exe"), args...).Run()
+	return exec.CommandContext(ctx, filepath.Join(dir, "shutdown.exe"), "/r", "/f", "/t", "60", "/c", "BerOps: çalışmanızı kaydedin. / Save your work.").Run()
 }

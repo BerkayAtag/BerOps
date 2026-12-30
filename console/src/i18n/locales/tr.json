@@ -7,7 +7,7 @@
     "minutes": "Her erteleme (dakika)",
     "force": "Süre dolduğunda yeniden başlatmayı zorla. Kaydedilmemiş veriler kaybolabilir.",
     "install": "Kurulum öncesi geri sayım ve Şimdi başlat düğmesi göster",
-    "hint": "Etkin Windows konsol oturumu gerekir. Otomatik tekrar kapalıdır. Şablondan yüklemede zorlama yeniden seçilmelidir."
+    "hint": "Etkin Windows konsol oturumu gerekir. Otomatik tekrar kapalıdır."
   },
   "bundle": {
     "resubmit": "Yeniden gönder",

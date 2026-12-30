@@ -7,7 +7,7 @@
     "minutes": "Minutes per deferral",
     "force": "Force restart at timeout. Unsaved work may be lost.",
     "install": "Show countdown and Start now before installation",
-    "hint": "Requires an active Windows console session. Automatic retries are disabled. Re-enable force explicitly after loading a template."
+    "hint": "Requires an active Windows console session. Automatic retries are disabled."
   },
   "bundle": {
     "resubmit": "Resubmit",

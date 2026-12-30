@@ -340,9 +340,16 @@ func (r *Runner) run(ctx context.Context, job *protocol.Job) {
 			if job.Prompt.Operation == protocol.JobRestart {
 				// Sonuç komuttan önce yazılır; yoksa açılışta iş yeniden çalışıp döngüye girebilir.
 				r.setJournal(job, protocol.TargetSucceeded, &protocol.JobStatusRequest{Status: protocol.TargetSucceeded}, false)
-				if err := requestRestart(ctx, job.Prompt.Force); err != nil {
+				if err := requestRestart(ctx); err != nil {
 					r.finish(ctx, job, protocol.JobStatusRequest{Status: protocol.TargetFailed, Error: err.Error()})
 					return
+				}
+				// Bilgisayar kapanırken paketin sonraki adımı başlamasın; hizmet durursa
+				// günlükteki sonuç açılışta bildirilir.
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(3 * time.Minute):
 				}
 			}
 			r.finish(ctx, job, protocol.JobStatusRequest{Status: protocol.TargetSucceeded})
