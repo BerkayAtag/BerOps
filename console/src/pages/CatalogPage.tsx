@@ -19,12 +19,14 @@ import { ROLLOUT_PRESETS, type RolloutPreset } from "../rollout";
 
 type Scope = "machines" | "outdated" | "all";
 
-function DeployForm({
+export function DeployForm({
   item,
+  remediation,
   onDone,
   onCancel,
 }: {
-  item: CatalogItem;
+  item: Pick<CatalogItem, "id" | "name" | "platform">;
+  remediation?: "app" | "patch";
   onDone: (n: number) => void;
   onCancel: () => void;
 }) {
@@ -33,14 +35,25 @@ function DeployForm({
   const [targets, setTargets] = useState<Target[]>([]);
   const [groupIds, setGroupIds] = useState<string[]>([]);
   const [groups] = useApi<GroupsResponse>("/api/v1/groups");
-  const [windows, setWindows] = useState(false);
+  const [windows, setWindows] = useState(!!remediation);
+  const scopes: Scope[] = remediation ? ["machines", "all"] : ["machines", "outdated", "all"];
   const [preset, setPreset] = useState<RolloutPreset>("none");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const empty = scope === "machines" && targets.length === 0 && groupIds.length === 0;
 
   async function submit() {
-    if (scope === "all" && !window.confirm(t("catalog.confirmAll", { name: item.name }))) return;
+    if (busy || empty) return;
+    if (
+      (remediation || scope === "all") &&
+      !window.confirm(
+        t(remediation ? "remediation.confirmTargets" : "catalog.confirmAll", {
+          name: item.name,
+          scope: t(`catalog.scope.${scope}`),
+        }),
+      )
+    )
+      return;
     setBusy(true);
     setError(null);
     try {
@@ -51,7 +64,7 @@ function DeployForm({
           machine_ids: scope === "machines" ? targets.map((x) => x.id) : [],
           group_ids: scope === "machines" ? groupIds : [],
           all_machines: scope !== "machines",
-          update: scope === "outdated",
+          update: remediation === "app" || scope === "outdated",
           respect_windows: windows,
           rollout: ROLLOUT_PRESETS[preset] ?? undefined,
         },
@@ -71,7 +84,7 @@ function DeployForm({
         </div>
       )}
       <div className="choice-row" role="radiogroup" aria-label={t("catalog.target")}>
-        {(["machines", "outdated", "all"] as const).map((s) => (
+        {scopes.map((s) => (
           <label key={s} className="filter-check">
             <input type="radio" name="hedef" checked={scope === s} onChange={() => setScope(s)} />
             {t(`catalog.scope.${s}`)}
@@ -153,7 +166,7 @@ function DeployForm({
         >
           {t("catalog.deploy")}
         </button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={onCancel}>
           {t("common.cancel")}
         </button>
       </div>

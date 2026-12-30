@@ -1,4 +1,25 @@
 {
+  "bundle": {
+    "name": "Toplu paket adı",
+    "up": "Yukarı taşı",
+    "down": "Aşağı taşı",
+    "continue": "Bu adım başarısız olsa da devam et",
+    "hint": "En fazla 20 adım. Tek komutu veya tüm adımları şablon olarak kaydedebilirsiniz. Komutlar açık metindir; sır eklemeyin. İçe aktarılan komutları göndermeden önce inceleyin.",
+    "save": "Şablonu indir",
+    "load": "Şablon seç",
+    "append": "Adımlara ekle",
+    "error": "Şablon geçersiz veya içeriği kullanılamıyor.",
+    "confirm": "{{name}} · {{steps}} adım\nHedef: {{scope}}\nGönderilsin mi?"
+  },
+  "ai": {
+    "help": "Konsol hakkında bir soru sor. Yalnızca yazdığın metin yerel modele gönderilir. Gizli bilgi paylaşma.",
+    "review": "{{shell}} için bir taslak iste. Komutu aktarmadan önce incele. BerAI komut çalıştırmaz.",
+    "ask": "Sor",
+    "close": "Kapat",
+    "apply": "Editöre aktar",
+    "replace": "Mevcut komut taslakla değiştirilsin mi?",
+    "error": "Yanıt alınamadı. Yerel asistan bağlantısını kontrol edip tekrar dene."
+  },
   "app": {
     "name": "BerOps",
     "tagline": "Yama ve üçüncü parti uygulama yönetimi"
@@ -576,6 +597,7 @@
     "new": "Yeni aksiyon",
     "empty": "Henüz aksiyon yok.",
     "kind": {
+      "bundle": "Toplu paket",
       "deploy_package": "Paket dağıtımı",
       "run_command": "Komut çalıştırma",
       "deploy_patch": "Yama dağıtımı",
@@ -1364,6 +1386,7 @@
     "uploadOwn": "Listede olmayan bir paketi kendiniz yükleyebilirsiniz."
   },
   "remediation": {
+    "confirmTargets": "{{name}} için iyileştirme gönderilsin mi? Hedef: {{scope}}. Yalnızca uygun makinelere uygulanır.",
     "title": "İyileştirme",
     "subtitle": "Eski uygulamalar ve eksik güncellemeler sürekli izlenir. Açık politikalar paketi hazırlayıp kendiliğinden dağıtır.",
     "run": "Şimdi denetle",

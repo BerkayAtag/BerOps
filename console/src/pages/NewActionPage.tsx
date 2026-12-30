@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import { BerAI } from "../components/BerAI";
 import {
   api,
   errorKey,
@@ -18,9 +19,10 @@ import { PlatformIcon } from "../components/Badges";
 import { MachinePicker, type Target } from "../components/MachinePicker";
 import { ROLLOUT_PRESETS, type RolloutPreset } from "../rollout";
 
-type Kind = "deploy_package" | "run_command" | "update_agent";
+import { BundleEditor, type BundleRow } from "../components/BundleEditor";
+type Kind = "deploy_package" | "run_command" | "update_agent" | "bundle";
 
-const KINDS: Kind[] = ["deploy_package", "run_command", "update_agent"];
+const KINDS: Kind[] = ["deploy_package", "run_command", "update_agent", "bundle"];
 export function NewActionPage() {
   const { t } = useTranslation();
   const { can } = useAuth();
@@ -30,7 +32,13 @@ export function NewActionPage() {
   const canCmd = can("actions.run_command");
   const canUpdate = can("agents.manage");
   const kindAllowed = (k: Kind) =>
-    k === "deploy_package" ? canPkg : k === "run_command" ? canCmd : canUpdate;
+    k === "bundle"
+      ? canPkg || canCmd || can("actions.deploy_patch")
+      : k === "deploy_package"
+        ? canPkg
+        : k === "run_command"
+          ? canCmd
+          : canUpdate;
   // İstenen tür yoksa veya izin verilmiyorsa kullanıcının yapabildiği ilk tür seçilir.
   const requested = params.get("kind") as Kind | null;
   const [kind, setKind] = useState<Kind>(
@@ -39,7 +47,10 @@ export function NewActionPage() {
       : (KINDS.find(kindAllowed) ?? "deploy_package"),
   );
   // Ajan güncellemesi de kütüphanedeki bir paketi (ajanın MSI/PKG'si) kullanır.
-  const usesPackage = kind !== "run_command";
+  const usesPackage = kind !== "run_command" && kind !== "bundle";
+  const [rows, setRows] = useState<BundleRow[]>([]);
+  const [bundleId] = useState(() => crypto.randomUUID());
+  const [bundleName, setBundleName] = useState("");
   const [packageId, setPackageId] = useState(params.get("package") ?? "");
   const [shell, setShell] = useState<Shell>("powershell");
   const [command, setCommand] = useState("");
@@ -137,6 +148,24 @@ export function NewActionPage() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy || !allowed || presetStatus !== "ok") return;
+    if (kind === "bundle") {
+      const scope = allMachines
+        ? t("actions.wizard.allMachines")
+        : [
+            ...targets.map((m) => m.hostname),
+            ...groupIds.map((id) =>
+              groups.status === "ok" ? (groups.data.items.find((g) => g.id === id)?.name ?? id) : id,
+            ),
+          ].join(", ");
+      if (
+        !rows.length ||
+        !bundleName.trim() ||
+        !scope ||
+        !window.confirm(t("bundle.confirm", { name: bundleName, steps: rows.length, scope }))
+      )
+        return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -151,7 +180,9 @@ export function NewActionPage() {
       if (retryCount > 0) Object.assign(body, { retry_count: retryCount, retry_delay_minutes: retryDelay });
       if (bandwidth > 0) body.bandwidth_kbps = bandwidth;
       if (expires > 0) body.expires_hours = expires;
-      if (usesPackage) body.package_id = packageId;
+      if (kind === "bundle")
+        Object.assign(body, { name: bundleName.trim(), bundle_id: bundleId, steps: rows.map((r) => r.step) });
+      else if (usesPackage) body.package_id = packageId;
       else Object.assign(body, { shell: effectiveShell, command });
       if (respectWindows) body.respect_windows = true;
       // datetime-local yerel saattir; sunucuya ISO (UTC) olarak gönderilir.
@@ -228,7 +259,17 @@ export function NewActionPage() {
                 );
               })}
             </div>
-            {usesPackage ? (
+            {kind === "bundle" ? (
+              <BundleEditor
+                rows={rows}
+                setRows={setRows}
+                busy={busy}
+                packages={packageOptions}
+                name={bundleName}
+                setName={setBundleName}
+                approval={settings.status === "ok" && settings.data.command_approval}
+              />
+            ) : usesPackage ? (
               <>
                 <label className="field-inline">
                   <span className="muted small">{t("actions.wizard.package")}</span>
@@ -293,6 +334,17 @@ export function NewActionPage() {
                   />
                   <span className="hint">{t("actions.wizard.commandHint")}</span>
                 </label>
+                {canCmd &&
+                  can("machines.read") &&
+                  (effectiveShell === "powershell" || effectiveShell === "cmd") && (
+                    <BerAI
+                      key={effectiveShell}
+                      shell={effectiveShell}
+                      onApply={(code) => {
+                        if (!command.trim() || window.confirm(t("ai.replace"))) setCommand(code);
+                      }}
+                    />
+                  )}
                 {settings.status === "ok" && settings.data.command_approval && (
                   <div className="alert alert-info">{t("actions.wizard.approvalNote")}</div>
                 )}
@@ -377,15 +429,17 @@ export function NewActionPage() {
             <h2>{t("actions.wizard.options")}</h2>
           </div>
           <div className="card-body form-grid">
-            <label>
-              {t("actions.wizard.name")}
-              <input
-                className="input input-sm"
-                maxLength={200}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
+            {kind !== "bundle" && (
+              <label>
+                {t("actions.wizard.name")}
+                <input
+                  className="input input-sm"
+                  maxLength={200}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+            )}
             <label>
               {t("actions.wizard.timeout")}
               <input
@@ -499,7 +553,13 @@ export function NewActionPage() {
               !allowed ||
               (targets.length === 0 && groupIds.length === 0 && !allMachines) ||
               Boolean(mismatch) ||
-              (usesPackage ? !packageId : !command.trim())
+              (kind === "bundle"
+                ? !bundleName.trim() ||
+                  !rows.length ||
+                  rows.some((r) => r.step.kind === "run_command" && !r.step.command.trim())
+                : usesPackage
+                  ? !packageId
+                  : !command.trim())
             }
           >
             {busy ? t("actions.wizard.submitting") : t("actions.wizard.submit")}

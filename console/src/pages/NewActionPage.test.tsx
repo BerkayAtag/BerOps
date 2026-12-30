@@ -74,6 +74,59 @@ it("ön seçili makine ilk 500 kayıt dışında olsa da dağıtım hedefine ekl
   expect(JSON.parse(String(call![1]?.body)).machine_ids).toEqual([id]);
 });
 
+it("toplu paketi onaydan sonra tek istekle ve adım sırasıyla gönderir", async () => {
+  vi.stubGlobal("confirm", vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string) => {
+      if (url.endsWith("/auth/me"))
+        return json({
+          user: { id: "u1", username: "test", role: "admin", source: "local" },
+          permissions: ["actions.deploy_package", "actions.run_command", "machines.read"],
+          csrf_token: "c",
+        });
+      if (url.startsWith("/api/v1/machines?"))
+        return json({
+          items: [{ id: "m", hostname: "PILOT", status: "active", os_platform: "windows" }],
+          total: 1,
+        });
+      if (url.endsWith("/packages"))
+        return json({ items: [{ id: "pkg", name: "Test", version: "1", platform: "windows" }] });
+      if (url.endsWith("/actions")) return new Response(null, { status: 400 });
+      return json({ items: [] });
+    }),
+  );
+  render(
+    <MemoryRouter initialEntries={["/aksiyonlar/yeni?kind=bundle&machines=m"]}>
+      <ThemeProvider>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </ThemeProvider>
+    </MemoryRouter>,
+  );
+  await screen.findByText("PILOT");
+  await userEvent.type(screen.getByLabelText("Toplu paket adı"), "Pilot");
+  await userEvent.click(screen.getByText("+ Paket dağıtımı"));
+  await userEvent.selectOptions(screen.getByLabelText("Paket"), "pkg");
+  await userEvent.click(screen.getByText("+ PowerShell"));
+  await userEvent.type(screen.getByLabelText("PowerShell"), "Get-Date");
+  const send = screen.getByRole("button", { name: "Aksiyonu başlat" });
+  const calls = () => vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/v1/actions");
+  await userEvent.click(send);
+  expect(calls()).toHaveLength(0);
+  await userEvent.click(send);
+  expect(calls()).toHaveLength(1);
+  expect(JSON.parse(String(calls()[0]![1]?.body))).toMatchObject({
+    kind: "bundle",
+    machine_ids: ["m"],
+    steps: [
+      { kind: "deploy_package", package_id: "pkg" },
+      { kind: "run_command", shell: "powershell", command: "Get-Date" },
+    ],
+  });
+});
+
 it("bulunamayan ön seçili hedef için gönderimi engeller ve yeniden seçime izin verir", async () => {
   vi.stubGlobal(
     "fetch",

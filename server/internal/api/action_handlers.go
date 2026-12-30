@@ -496,11 +496,13 @@ func (s *Server) handlePutTransferSettings(w http.ResponseWriter, r *http.Reques
 // --- Aksiyonlar ---
 
 type createActionRequest struct {
-	Name      string `json:"name"`
-	Kind      string `json:"kind"`
-	PackageID string `json:"package_id"`
-	Shell     string `json:"shell"`
-	Command   string `json:"command"`
+	BundleID  string       `json:"bundle_id"`
+	Steps     []bundleStep `json:"steps"`
+	Name      string       `json:"name"`
+	Kind      string       `json:"kind"`
+	PackageID string       `json:"package_id"`
+	Shell     string       `json:"shell"`
+	Command   string       `json:"command"`
 	// Patches, deploy_patch için kurulacak güncellemelerdir (Windows UpdateID / macOS etiketi).
 	Patches []string `json:"patches"`
 	// RestartMessage ve RestartDelayMinutes, restart aksiyonunda kullanıcıya gösterilen ileti ve
@@ -566,6 +568,14 @@ func (s *Server) handleCreateAction(w http.ResponseWriter, r *http.Request, sess
 	if !decodeJSON(w, r, &req, 2<<20) {
 		return
 	}
+	if req.Kind == "bundle" {
+		s.createBundle(w, r, sess, req)
+		return
+	}
+	s.prepareAction(w, r, sess, req, nil)
+}
+
+func (s *Server) prepareAction(w http.ResponseWriter, r *http.Request, sess *store.Session, req createActionRequest, collect func(actionDraft)) {
 	switch req.Kind {
 	case protocol.JobDeployPackage, protocol.JobRunCommand, protocol.JobDeployPatch, protocol.JobRestart, protocol.JobCollectLogs,
 		protocol.JobUpdateAgent:
@@ -811,13 +821,18 @@ func (s *Server) handleCreateAction(w http.ResponseWriter, r *http.Request, sess
 	if req.Kind == protocol.JobRunCommand && set.CommandApproval {
 		status = store.ActionPendingApproval
 	}
-	a, err := s.submitAction(r.Context(), actionDraft{
+	draft := actionDraft{
 		Actor: actor{Type: store.ActorUser, ID: sess.User.ID, Name: sess.User.Username, IP: clientIP(r)},
 		Name:  req.Name, Job: job, PackageID: req.PackageID, MachineIDs: ids, BandwidthKbps: req.BandwidthKbps, Status: status,
 		RespectWindows: req.RespectWindows, Rollout: req.Rollout, NotBefore: req.NotBefore,
 		RetryCount: req.RetryCount, RetryDelayMinutes: req.RetryDelayMinutes,
 		Audit: map[string]any{"group_ids": req.GroupIDs, "all_machines": req.AllMachines},
-	})
+	}
+	if collect != nil {
+		collect(draft)
+		return
+	}
+	a, err := s.submitAction(r.Context(), draft)
 	if errors.Is(err, errAuditUnavailable) {
 		writeError(w, http.StatusServiceUnavailable, codeInternal, "Denetim kaydı yazılamadığı için aksiyon oluşturulmadı")
 		return
@@ -855,61 +870,85 @@ var errAuditUnavailable = errors.New("denetim kaydı yazılamadı")
 // submitAction, işi her hedef için imzalar, denetim kaydını yazar ve aksiyonu oluşturur.
 // Hedefler bekliyorsa uyandırılır.
 func (s *Server) submitAction(ctx context.Context, d actionDraft) (*store.Action, error) {
-	actionID, err := newUUID()
-	if err != nil {
-		return nil, err
-	}
-	now, job := s.now(), d.Job
-	job.ID = actionID
-	stages := assignStages(actionID, d.MachineIDs, d.Rollout)
-	targets := make([]store.NewTarget, 0, len(d.MachineIDs))
-	first := make([]string, 0, len(d.MachineIDs))
-	for _, id := range d.MachineIDs {
-		job.MachineID = id
-		sj, err := protocol.SignJob(s.signKey, job)
+	return s.submitActions(ctx, []actionDraft{d}, "", nil)
+}
+
+func (s *Server) submitActions(ctx context.Context, drafts []actionDraft, bundleID string, steps []bundleStep) (*store.Action, error) {
+	batch := make([]store.NewAction, 0, len(drafts))
+	var wake []string
+	for i, d := range drafts {
+		actionID, err := newUUID()
 		if err != nil {
 			return nil, err
 		}
-		targets = append(targets, store.NewTarget{MachineID: id, Payload: sj.Payload, Signature: sj.Signature, Stage: stages[id]})
-		if stages[id] == 0 {
-			first = append(first, id)
+		now, job := s.now(), d.Job
+		job.ID = actionID
+		seed := actionID
+		if bundleID != "" {
+			seed = bundleID
+		}
+		stages := assignStages(seed, d.MachineIDs, d.Rollout)
+		targets := make([]store.NewTarget, 0, len(d.MachineIDs))
+		first := make([]string, 0, len(d.MachineIDs))
+		for _, id := range d.MachineIDs {
+			job.MachineID = id
+			sj, err := protocol.SignJob(s.signKey, job)
+			if err != nil {
+				return nil, err
+			}
+			targets = append(targets, store.NewTarget{MachineID: id, Payload: sj.Payload, Signature: sj.Signature, Stage: stages[id]})
+			if stages[id] == 0 {
+				first = append(first, id)
+			}
+		}
+		// Kritik aksiyon: denetim kaydı yazılamazsa aksiyon oluşturulmaz (fail-closed).
+		entry := store.AuditEntry{
+			ActorType: d.Actor.Type, ActorID: d.Actor.ID, ActorName: d.Actor.Name, Action: "action.create",
+			TargetType: "action", TargetID: actionID, Result: store.ResultSuccess, SourceIP: d.Actor.IP, OccurredAt: now,
+			Params: map[string]any{
+				"kind": job.Kind, "name": d.Name, "package_id": d.PackageID, "shell": job.Shell, "command": job.Command,
+				"machine_ids": d.MachineIDs, "timeout_seconds": job.TimeoutSeconds, "bandwidth_kbps": d.BandwidthKbps, "status": d.Status,
+				"respect_windows": d.RespectWindows, "rollout": d.Rollout, "retry_count": d.RetryCount,
+				"retry_delay_minutes": d.RetryDelayMinutes, "not_before": d.NotBefore,
+			},
+		}
+		for k, v := range d.Audit {
+			entry.Params[k] = v
+		}
+		if err := s.store.AppendAudit(ctx, entry); err != nil {
+			s.log.Error("aksiyon denetim kaydı yazılamadı; aksiyon reddedildi", "hata", err)
+			return nil, errAuditUnavailable
+		}
+		item := store.NewAction{
+			ID: actionID, Name: d.Name, Kind: job.Kind, PackageID: d.PackageID, Shell: job.Shell, Command: job.Command,
+			TimeoutSeconds: job.TimeoutSeconds, BandwidthKbps: d.BandwidthKbps, Status: d.Status, CreatedBy: d.Actor.ID,
+			CreatedByName: d.Actor.Name, CreatedAt: now, ExpiresAt: job.ExpiresAt, Targets: targets,
+			RespectWindows: d.RespectWindows, Rollout: d.Rollout, Patches: job.Patches, NotBefore: d.NotBefore,
+			RetryCount: d.RetryCount, RetryDelayMinutes: d.RetryDelayMinutes, RemediationID: d.RemediationID,
+		}
+		if bundleID != "" {
+			item.BundleID = bundleID
+			item.Position = i + 1
+			item.ContinueOnError = steps[i].ContinueOnError
+		}
+		batch = append(batch, item)
+		if i == 0 && d.Status == store.ActionActive && d.NotBefore == nil {
+			wake = first
 		}
 	}
-	// Kritik aksiyon: denetim kaydı yazılamazsa aksiyon oluşturulmaz (fail-closed).
-	entry := store.AuditEntry{
-		ActorType: d.Actor.Type, ActorID: d.Actor.ID, ActorName: d.Actor.Name, Action: "action.create",
-		TargetType: "action", TargetID: actionID, Result: store.ResultSuccess, SourceIP: d.Actor.IP, OccurredAt: now,
-		Params: map[string]any{
-			"kind": job.Kind, "name": d.Name, "package_id": d.PackageID, "shell": job.Shell, "command": job.Command,
-			"machine_ids": d.MachineIDs, "timeout_seconds": job.TimeoutSeconds, "bandwidth_kbps": d.BandwidthKbps, "status": d.Status,
-			"respect_windows": d.RespectWindows, "rollout": d.Rollout, "retry_count": d.RetryCount,
-			"retry_delay_minutes": d.RetryDelayMinutes, "not_before": d.NotBefore,
-		},
-	}
-	for k, v := range d.Audit {
-		entry.Params[k] = v
-	}
-	if err := s.store.AppendAudit(ctx, entry); err != nil {
-		s.log.Error("aksiyon denetim kaydı yazılamadı; aksiyon reddedildi", "hata", err)
-		return nil, errAuditUnavailable
-	}
-	err = s.store.CreateAction(ctx, store.NewAction{
-		ID: actionID, Name: d.Name, Kind: job.Kind, PackageID: d.PackageID, Shell: job.Shell, Command: job.Command,
-		TimeoutSeconds: job.TimeoutSeconds, BandwidthKbps: d.BandwidthKbps, Status: d.Status, CreatedBy: d.Actor.ID,
-		CreatedByName: d.Actor.Name, CreatedAt: now, ExpiresAt: job.ExpiresAt, Targets: targets,
-		RespectWindows: d.RespectWindows, Rollout: d.Rollout, Patches: job.Patches, NotBefore: d.NotBefore,
-		RetryCount: d.RetryCount, RetryDelayMinutes: d.RetryDelayMinutes, RemediationID: d.RemediationID,
-	})
+	err := s.store.CreateActions(ctx, batch)
 	if err != nil {
 		s.log.Error("aksiyon kaydedilemedi", "hata", err)
-		entry.Result, entry.Detail = store.ResultFailure, "veritabanı hatası"
-		s.audit(ctx, entry)
+		for i, item := range batch {
+			actor := drafts[i].Actor
+			s.audit(ctx, store.AuditEntry{ActorType: actor.Type, ActorID: actor.ID, ActorName: actor.Name, SourceIP: actor.IP, Action: "action.create", TargetType: "action", TargetID: item.ID, Result: store.ResultFailure, Detail: "veritabanı hatası"})
+		}
 		return nil, err
 	}
-	if d.Status == store.ActionActive && d.NotBefore == nil {
-		s.wake.signal(first...)
+	if len(wake) > 0 {
+		s.wake.signal(wake...)
 	}
-	return s.store.GetAction(ctx, actionID)
+	return s.store.GetAction(ctx, batch[0].ID)
 }
 
 // packageJob, paketin dağıtım işine karşılık gelen alanlarını doldurur.

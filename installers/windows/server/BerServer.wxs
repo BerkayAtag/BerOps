@@ -53,6 +53,9 @@
     </StandardDirectory>
 
     <ComponentGroup Id="ServerComponents" Directory="INSTALLFOLDER">
+      <Component Id="AssistantSetup" Bitness="always64">
+        <File Id="BerAISetup" Name="BerAI.cmd" Source="$(AssistantScript)" KeyPath="yes" />
+      </Component>
       <Component Id="ServerService" Bitness="always64">
         <File Id="BerServerExe" Name="berops-server.exe" Source="$(ServerExe)" KeyPath="yes" />
         <ServiceInstall Id="BerServerService"

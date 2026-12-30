@@ -1,5 +1,9 @@
 # Varsayımlar ve Kararlar
 
+1.5.0: Yeni aksiyon → Toplu paket. Şablon hedef içermez; komutlar açık metindir. Paket kimlikleri aynı sunucuda geçerlidir. En fazla 20 adım ve 20.000 hedef-adım. Sıra makine başınadır. Hata varsayılan olarak sonraki adımları durdurur. BerAI için sunucuda yerel Ollama gerekir. Windows sunucu dizinindeki `BerAI.cmd` isteğe bağlıdır; eksik modeli internetten indirir, ağırlıklar MSI içinde değildir.
+
+EN: New action → Bundle. Templates omit targets, store commands in plain text and reference server-local packages. Up to 20 steps and 20,000 target-steps. Execution stops on failure per machine by default. BerAI requires local Ollama on the server. Optional `BerAI.cmd` downloads missing weights; they are not embedded in the MSI.
+
 Spesifikasyonda belirsiz kalan noktalar için yapılan varsayımlar burada tutulur. Her madde, değiştirilmesi gerekirse etkilenecek yeri de belirtir.
 
 ## Aşama 1 — Temel altyapı

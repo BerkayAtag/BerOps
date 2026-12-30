@@ -5,6 +5,7 @@ import { errorKey, type Me } from "../api/client";
 import { useAuth } from "../auth/AuthProvider";
 import { LanguageToggle } from "./LanguageToggle";
 import { Logo } from "./Logo";
+import { BerAI } from "./BerAI";
 import { isTabPage, sectionOf, SECTIONS, SETTINGS_GROUPS, type NavTab } from "./navigation";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -56,6 +57,7 @@ export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
         </button>
         <Logo />
         <div className="topbar-spacer" />
+        {can("machines.read") && <BerAI />}
         <LanguageToggle />
         <ThemeToggle />
         <NavLink to="/hesap" className="user-chip">

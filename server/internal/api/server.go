@@ -117,6 +117,7 @@ func (s *Server) ConsoleHandler() http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
 	mux.Handle("POST /api/v1/auth/logout", s.authed("", s.handleLogout))
 	mux.Handle("GET /api/v1/auth/me", s.authed("", s.handleMe))
+	mux.Handle("POST /api/v1/assistant", s.authed(auth.PermMachinesRead, s.handleAssistant))
 	mux.Handle("POST /api/v1/auth/password", s.authed("", s.handleChangePassword))
 
 	mux.Handle("GET /api/v1/users", s.authed(auth.PermUsersManage, s.handleListUsers))

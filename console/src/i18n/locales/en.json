@@ -1,4 +1,25 @@
 {
+  "bundle": {
+    "name": "Bundle name",
+    "up": "Move up",
+    "down": "Move down",
+    "continue": "Continue if this step fails",
+    "hint": "Up to 20 steps. Save one command or the entire sequence as a template. Commands are plain text; do not include secrets. Review imported commands before sending.",
+    "save": "Download template",
+    "load": "Select template",
+    "append": "Append steps",
+    "error": "Invalid template or unavailable content.",
+    "confirm": "{{name}} · {{steps}} steps\nTarget: {{scope}}\nSend now?"
+  },
+  "ai": {
+    "help": "Ask about the console. Only your question goes to the local model. Do not include secrets.",
+    "review": "Request a {{shell}} draft. Review it before inserting. BerAI never executes commands.",
+    "ask": "Ask",
+    "close": "Close",
+    "apply": "Insert in editor",
+    "replace": "Replace the existing command with this draft?",
+    "error": "No response. Check the local assistant connection and retry."
+  },
   "app": {
     "name": "BerOps",
     "tagline": "Patch and third-party application management"
@@ -576,6 +597,7 @@
     "new": "New action",
     "empty": "No actions yet.",
     "kind": {
+      "bundle": "Bundle",
       "deploy_package": "Package deployment",
       "run_command": "Run command",
       "deploy_patch": "Patch deployment",
@@ -1364,6 +1386,7 @@
     "uploadOwn": "You can upload a package that is not listed."
   },
   "remediation": {
+    "confirmTargets": "Send remediation for {{name}}? Target: {{scope}}. Only applicable machines will receive it.",
     "title": "Remediation",
     "subtitle": "Outdated apps and missing updates are watched continuously. Active policies prepare the package and deploy it on their own.",
     "run": "Check now",

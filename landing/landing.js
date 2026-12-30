@@ -11,7 +11,7 @@
     "nav.screens": "Screens",
     "nav.architecture": "Architecture",
     "nav.install": "Install",
-    "hero.eyebrow": "Version 1.4.1 · Windows and macOS",
+    "hero.eyebrow": "Version 1.5.0 · Windows and macOS",
     "hero.t1": "Patches, vulnerabilities, apps.",
     "hero.t2": "One console.",
     "hero.lead": "Finds missing patches and outdated apps, downloads and prepares the package from its vendor, and closes them with signed, staged deployments.",
