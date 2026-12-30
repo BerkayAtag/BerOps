@@ -1,9 +1,20 @@
 package assistant
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
+
+func TestInstallerRestartPending(t *testing.T) {
+	client := &Client{}
+	for _, q := range []string{"3010 kurulum sonucu ne anlama gelir?", "MSI 3010: yeniden başlatıldı mı?"} {
+		result, err := client.Chat(context.Background(), Request{Mode: "help", Message: q})
+		if err != nil || !strings.Contains(result.Text, "yeniden başlatma gerekiyor") || !strings.Contains(result.Text, "gerçekleştiğini göstermez") {
+			t.Fatalf("%v: %s", err, result.Text)
+		}
+	}
+}
 
 func TestLocalDraft(t *testing.T) {
 	for _, tc := range []struct{ q, shell, code string }{

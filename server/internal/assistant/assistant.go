@@ -112,6 +112,12 @@ func (c *Client) Chat(ctx context.Context, r Request) (Reply, error) {
 	if (!draft && r.Mode != "help") || (draft && !validShell(r.Shell)) || strings.TrimSpace(r.Message) == "" || len(r.Message) > maxMessage {
 		return Reply{}, apperr.Invalid
 	}
+	if !draft && installerRestart.MatchString(r.Message) {
+		q := strings.ToLower(r.Message)
+		if strings.Contains(q, "kurulum") || strings.Contains(q, "msi") || strings.Contains(q, "installer") || strings.Contains(q, "kodu") || strings.TrimSpace(q) == "3010" {
+			return Reply{Text: restartNote}, nil
+		}
+	}
 	if result, ok := localDraft(r); ok {
 		return result, nil
 	}
