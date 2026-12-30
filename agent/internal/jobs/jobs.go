@@ -338,6 +338,8 @@ func (r *Runner) run(ctx context.Context, job *protocol.Job) {
 		}
 		if job.Prompt.Operation != protocol.JobDeployPackage {
 			if job.Prompt.Operation == protocol.JobRestart {
+				// Sonuç komuttan önce yazılır; yoksa açılışta iş yeniden çalışıp döngüye girebilir.
+				r.setJournal(job, protocol.TargetSucceeded, &protocol.JobStatusRequest{Status: protocol.TargetSucceeded}, false)
 				if err := requestRestart(ctx, job.Prompt.Force); err != nil {
 					r.finish(ctx, job, protocol.JobStatusRequest{Status: protocol.TargetFailed, Error: err.Error()})
 					return

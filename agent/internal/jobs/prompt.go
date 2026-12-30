@@ -13,6 +13,12 @@ func acceptChoice(p protocol.Prompt, code int, elapsed time.Duration) bool {
 	return p.Valid() && (code == 10 || (code == 12 && (p.Operation == protocol.JobDeployPackage || p.Force) && elapsed >= time.Duration(p.Seconds)*time.Second))
 }
 
+// Kurulum ve zorunlu yeniden başlatma, pencere kapatılarak iptal edilemez.
+func dismissedMandatory(p protocol.Prompt, code int) bool {
+	mandatory := p.Operation == protocol.JobDeployPackage || (p.Operation == protocol.JobRestart && p.Force)
+	return mandatory && code != 10 && code != 11 && code != 12
+}
+
 func (r *Runner) prompt(ctx context.Context, job *protocol.Job) error {
 	ctx, cancel := context.WithDeadline(ctx, job.ExpiresAt)
 	defer cancel()
@@ -38,6 +44,15 @@ func (r *Runner) prompt(ctx context.Context, job *protocol.Job) error {
 			return err
 		}
 		if acceptChoice(p, code, time.Since(start)) {
+			return check()
+		}
+		// Hemen çöken yardımcı kullanıcıyı uyarmamıştır; yalnız görünmüş pencere sayılır.
+		if dismissedMandatory(p, code) && time.Since(start) >= 2*time.Second {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(time.Duration(p.Seconds)*time.Second - time.Since(start)):
+			}
 			return check()
 		}
 		if code != 11 || p.Deferrals < 1 {

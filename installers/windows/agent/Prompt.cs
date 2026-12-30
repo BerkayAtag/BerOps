@@ -39,6 +39,11 @@ internal static class Prompt {
             defer.Click += delegate { result = 11; form.Close(); };
             form.Controls.Add(defer);
         }
+        // Alt+F4 kurulumu veya zorunlu yeniden başlatmayı iptal edemez; oturum kapanışı engellenmez.
+        bool mandatory = !notice && (!restart || force);
+        form.FormClosing += delegate(object sender, FormClosingEventArgs e) {
+            if (mandatory && result == 1 && e.CloseReason != CloseReason.WindowsShutDown) e.Cancel = true;
+        };
         var watch = new Stopwatch();
         var timer = new Timer { Interval = 200 };
         timer.Tick += delegate {
