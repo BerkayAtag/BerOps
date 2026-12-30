@@ -705,6 +705,10 @@ func (s *Server) prepareAction(w http.ResponseWriter, r *http.Request, sess *sto
 			writeError(w, 400, codeInvalidRequest, "Bildirim ayarları geçersiz; otomatik yeniden deneme kapalı olmalı")
 			return
 		}
+		if req.Prompt.Window() >= time.Duration(req.ExpiresHours)*time.Hour {
+			writeError(w, 400, codeInvalidRequest, "Geri sayımlar ve ertelemeler için aksiyonun geçerlilik süresini artırın")
+			return
+		}
 		if req.Prompt.Force && !s.requirePerm(w, r, sess, auth.PermMachinesManage) {
 			return
 		}

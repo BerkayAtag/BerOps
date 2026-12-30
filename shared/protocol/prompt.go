@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -17,6 +18,11 @@ type Prompt struct {
 	Deferrals    int    `json:"deferrals,omitempty"`
 	DeferMinutes int    `json:"defer_minutes,omitempty"`
 	Force        bool   `json:"force,omitempty"`
+}
+
+// Window her ertelemeden sonra yeni geri sayımı ve pencere açılış payını kapsar.
+func (p Prompt) Window() time.Duration {
+	return time.Duration((p.Seconds+30)*(1+p.Deferrals)+60*p.Deferrals*p.DeferMinutes) * time.Second
 }
 
 func (p *Prompt) Valid() bool {

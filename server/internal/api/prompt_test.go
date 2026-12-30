@@ -29,6 +29,11 @@ func TestInteractiveBundle(t *testing.T) {
 	r, _ = a.do("POST", "/api/v1/actions", body, true)
 	expectStatus(t, r, 400, "zorlayıcı not reddedilmeli")
 	delete(note, "force")
+	body["expires_hours"] = 1
+	restart["defer_minutes"] = 30
+	r, _ = a.do("POST", "/api/v1/actions", body, true)
+	expectStatus(t, r, 400, "erteleme ve geri sayımlar geçerliliğe sığmalı")
+	restart["defer_minutes"] = 10
 	r, out := a.do("POST", "/api/v1/actions", body, true)
 	expectStatus(t, r, 201, "bildirim ve yeniden başlatma")
 	r, b := a.do("GET", "/api/v1/actions/"+out["id"].(string)+"/baseline", nil, true)

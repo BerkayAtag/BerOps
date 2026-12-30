@@ -28,6 +28,10 @@ func (r *Runner) prompt(ctx context.Context, job *protocol.Job) error {
 		if err := check(); err != nil {
 			return err
 		}
+		// Geç teslimde kullanıcıya tamamlanamayacak bir erteleme sunma.
+		if !r.now().Add(p.Window()).Before(job.ExpiresAt) {
+			return errors.New("bildirim ve ertelemeler için kalan süre yetersiz")
+		}
 		start := time.Now()
 		code, err := showPrompt(ctx, p)
 		if err != nil {
