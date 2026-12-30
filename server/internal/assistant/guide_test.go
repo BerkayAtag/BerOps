@@ -17,6 +17,15 @@ func TestInstallerRestartPending(t *testing.T) {
 }
 
 func TestLocalDraft(t *testing.T) {
+	for q, want := range map[string]string{
+		"Bir dağıtımda en fazla kaç hedef-adım olabilir?":                    "hedef sayısı × adım sayısı en fazla 20.000",
+		"Bir adım başarısızsa diğer adımların devam etmesi nasıl ayarlanır?": "yalnızca o makinede",
+	} {
+		r, err := (&Client{}).Chat(context.Background(), Request{Mode: "help", Message: q})
+		if err != nil || !strings.Contains(r.Text, want) {
+			t.Errorf("%s: %v %s", q, err, r.Text)
+		}
+	}
 	for _, tc := range []struct{ q, shell, code string }{
 		{"Makine adını göster", "cmd", "hostname"}, {"IP ayarlarını listele", "powershell", "Get-NetIPConfiguration"}, {"Süreçleri göster ve kapat", "cmd", ""}, {"IP ayarlarını değiştir", "powershell", ""}, {"Makine adını göster; exit", "cmd", ""},
 	} {

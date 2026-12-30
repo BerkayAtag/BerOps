@@ -7,6 +7,18 @@ import (
 
 var installerRestart = regexp.MustCompile(`\b3010\b`)
 
+// verified, küçük modelin yanlış aktardığı ürün sınırlarını sabit metinle yanıtlar.
+func verified(question string) (string, bool) {
+	q := strings.ToLower(question)
+	switch {
+	case strings.Contains(q, "hedef-adım") || strings.Contains(q, "en fazla kaç adım") || strings.Contains(q, "adım sınırı"):
+		return "Bir toplu pakette en fazla 20 adım olabilir. Tek gönderimde hedef sayısı × adım sayısı en fazla 20.000 olabilir; örneğin 10 adımlı paket en çok 2.000 makineye gönderilir.", true
+	case strings.Contains(q, "adım") && strings.Contains(q, "başarısız"):
+		return "Toplu pakette ilgili adımın \"Bu adım başarısız olsa da devam et\" kutusunu işaretleyin. İşaretlenmezse sonraki adımlar yalnızca o makinede çalışmaz; diğer makineler etkilenmez.", true
+	}
+	return "", false
+}
+
 const restartNote = "Windows Installer 3010: Kurulum başarılı, yeniden başlatma gerekiyor. Bu kod yeniden başlatmanın gerçekleştiğini göstermez. Aksiyon ayrıntısından hedefi kontrol edin; aynı paketi yeniden göndermek yerine uygun bakım penceresinde yeniden başlatmayı planlayın."
 
 // Kabuğu istemden tahmin ettirmek yerine çıktı şemasında sabitle.

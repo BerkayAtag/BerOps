@@ -121,6 +121,9 @@ func (c *Client) Chat(ctx context.Context, r Request) (Reply, error) {
 	if result, ok := localDraft(r); ok {
 		return result, nil
 	}
+	if text, ok := verified(r.Message); ok && !draft {
+		return Reply{Text: text}, nil
+	}
 	result, err := c.generate(ctx, r)
 	if err != nil && !draft && ctx.Err() == nil {
 		if notes := guide(r.Message); notes != "" {
