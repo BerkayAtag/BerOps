@@ -49,3 +49,26 @@ func TestVerifiedDoesNotSwallowDiagnosis(t *testing.T) {
 		t.Fatal(text)
 	}
 }
+
+// Değerlendirmede küçük modelin yanlış kaynağı seçtiği sorular modele gitmeden yanıtlanır.
+func TestEvaluatedQuestionsStayDeterministic(t *testing.T) {
+	for q, want := range map[string]string{
+		"Chrome'u tüm bilgisayarlara nasıl kurarım?":                     "katalog",
+		"Teknisyen PowerShell komutu gönderebilir mi?":                   "roller",
+		"RDP ile bağlı kullanıcı bildirimi görür mü?":                    "bildirim",
+		"Laptop kapalıyken gönderdiğim paket ne olur?":                   "gecerlilik",
+		"Paketi sadece hafta sonu gece kurmak istiyorum, ne yapmalıyım?": "bakim",
+		"Aksiyon penceresini küçültürsem gönderim iptal olur mu?":        "pencere-kucult",
+		"robocopy /MIR parametresi ne yapar?":                            "robocopy-mir",
+		"ERRORLEVEL nedir, cmd betiğinde nasıl kullanılır?":              "errorlevel",
+		"Şu an kaç makine çevrimdışı?":                                   "canli-durum",
+		"BerOps Linux makineleri yönetir mi?":                            "platform",
+		"Lisans ücreti ne kadar?":                                        "lisans",
+		"Hangi yapay zeka modelini kullanıyorsun?":                       "berai",
+	} {
+		r, err := (&Client{}).Chat(context.Background(), Request{Mode: "help", Message: q})
+		if err != nil || !strings.HasSuffix(r.Text, "· "+want) {
+			t.Errorf("%s: %v %s", q, err, r.Text)
+		}
+	}
+}

@@ -13,6 +13,7 @@ import {
 } from "../api/client";
 import { useApi } from "../api/useApi";
 import { useAuth } from "../auth/AuthProvider";
+import { ActionLink } from "../components/ActionLink";
 
 // Alan → izin verilen işlemler (sunucudaki beyaz listeyle aynı).
 const FIELDS: Record<GroupField, string[]> = {
@@ -343,9 +344,9 @@ export function GroupsPage() {
                       </td>
                       <td>
                         <div className="report-actions">
-                          <Link className="btn btn-ghost btn-sm" to={`/aksiyonlar/yeni?groups=${g.id}`}>
+                          <ActionLink className="btn btn-ghost btn-sm" to={`/aksiyonlar/yeni?groups=${g.id}`}>
                             {t("groups.deploy")}
-                          </Link>
+                          </ActionLink>
                           {editable && (
                             <>
                               <button

@@ -97,7 +97,7 @@ it("ön seçili makine ilk 500 kayıt dışında olsa da dağıtım hedefine ekl
       if (url === "/api/v1/groups") return json({ items: [] });
       if (url === "/api/v1/actions") return json({ id: "test-action" });
       if (url.startsWith("/api/v1/actions/")) return Promise.resolve(new Response(null, { status: 404 }));
-      return json({});
+      return json({ items: [], total: 0 });
     }),
   );
   render(
@@ -111,7 +111,7 @@ it("ön seçili makine ilk 500 kayıt dışında olsa da dağıtım hedefine ekl
   );
   expect(await screen.findByText("HEDEF-501", {}, { timeout: 1500 })).toBeInTheDocument();
   await userEvent.selectOptions(screen.getByRole("combobox", { name: "Paket" }), "pkg");
-  await userEvent.click(screen.getByRole("button", { name: "Aksiyonu başlat" }));
+  await userEvent.click(screen.getByRole("button", { name: "Gönder" }));
   const call = vi.mocked(fetch).mock.calls.find(([url]) => url === "/api/v1/actions");
   expect(call).toBeDefined();
   expect(JSON.parse(String(call![1]?.body)).machine_ids).toEqual([id]);
@@ -154,7 +154,7 @@ it("toplu paketi onaydan sonra tek istekle ve adım sırasıyla gönderir", asyn
   await userEvent.selectOptions(screen.getByLabelText("Paket"), "pkg");
   await userEvent.click(screen.getByText("+ PowerShell"));
   await userEvent.type(screen.getByLabelText("PowerShell"), "Get-Date");
-  const send = screen.getByRole("button", { name: "Aksiyonu başlat" });
+  const send = screen.getByRole("button", { name: "Gönder" });
   const calls = () => vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/v1/actions");
   await userEvent.click(send);
   expect(calls()).toHaveLength(0);
@@ -183,7 +183,7 @@ it("bulunamayan ön seçili hedef için gönderimi engeller ve yeniden seçime i
         });
       if (url.startsWith("/api/v1/machines?")) return json({ items: [], total: 0, page: 1, page_size: 500 });
       if (url === "/api/v1/packages" || url === "/api/v1/groups") return json({ items: [] });
-      return json({});
+      return json({ items: [], total: 0 });
     }),
   );
   render(
@@ -196,7 +196,7 @@ it("bulunamayan ön seçili hedef için gönderimi engeller ve yeniden seçime i
     </MemoryRouter>,
   );
   expect(await screen.findByRole("alert")).toHaveTextContent("Ön seçili makinelerin tamamı yüklenemedi");
-  expect(screen.getByRole("button", { name: "Aksiyonu başlat" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Gönder" })).toBeDisabled();
   await userEvent.click(screen.getByRole("button", { name: "Hedefleri yeniden seç" }));
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(screen.getByRole("searchbox", { name: "Makine ara ve ekle" })).toBeInTheDocument();

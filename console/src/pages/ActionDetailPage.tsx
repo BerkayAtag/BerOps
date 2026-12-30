@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { api, errorKey, type Action, type ActionTarget } from "../api/client";
 import { useApi } from "../api/useApi";
 import { useAuth } from "../auth/AuthProvider";
+import { ActionLink } from "../components/ActionLink";
 import { ActionProgress, ActionStatusPill, TargetStatusPill } from "../components/ActionBadges";
 import { PlatformIcon } from "../components/Badges";
 import { RestartForm } from "../components/RestartForm";
@@ -106,9 +107,9 @@ export function ActionDetailPage() {
           {can(kindPerm) &&
             (a.prompt || ["deploy_package", "deploy_patch", "run_command"].includes(a.kind)) &&
             (a.kind !== "run_command" || a.shell === "cmd" || a.shell === "powershell") && (
-              <Link className="btn btn-ghost" to={`/aksiyonlar/yeni?baseline=${a.id}`}>
+              <ActionLink className="btn btn-ghost" to={`/aksiyonlar/yeni?baseline=${a.id}`}>
                 {t("bundle.resubmit")}
-              </Link>
+              </ActionLink>
             )}
           {a.status === "pending_approval" && can("actions.approve") && !mine && (
             <>

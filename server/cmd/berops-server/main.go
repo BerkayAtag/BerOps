@@ -170,18 +170,17 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 
-	st, err := store.Open(ctx, cfg.DatabaseURL)
+	// Windows servisi bu noktada SCM'ye "çalışıyor" bildirmiştir; beklemek başlatma zaman
+	// aşımına yol açmaz. Durdurma isteği ctx üzerinden beklemeyi hemen keser.
+	st, err := waitForStore(ctx, log, defaultDBRetry, openAndMigrate(cfg.DatabaseURL, log))
 	if err != nil {
+		if ctx.Err() != nil {
+			log.Info("veritabanı beklenirken kapatıldı")
+			return nil
+		}
 		return err
 	}
 	defer st.Close()
-	applied, err := st.Migrate(ctx)
-	if err != nil {
-		return err
-	}
-	for _, m := range applied {
-		log.Info("migration uygulandı", "migration", m)
-	}
 
 	ca, err := pki.LoadOrCreateCA(cfg.PKIDir(), "BerOps Root CA")
 	if err != nil {

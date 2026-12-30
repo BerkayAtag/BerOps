@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { api, errorKey, type PackageDetail } from "../api/client";
 import { useApi } from "../api/useApi";
 import { useAuth } from "../auth/AuthProvider";
+import { ActionLink } from "../components/ActionLink";
 import { PlatformIcon } from "../components/Badges";
 import { formatBytes, formatDateTime } from "../format";
 
@@ -60,9 +61,9 @@ export function PackageDetailPage() {
         </div>
         <div className="report-actions">
           {canDeploy && (
-            <Link className="btn btn-primary" to={deployUrl([])}>
+            <ActionLink className="btn btn-primary" to={deployUrl([])}>
               {t("packages.deploy")}
-            </Link>
+            </ActionLink>
           )}
           {can("packages.delete") && (
             <button type="button" className="btn btn-ghost" onClick={() => void remove()}>
@@ -120,9 +121,12 @@ export function PackageDetailPage() {
           <div className="card-header card-header-row">
             <h2>{t("packages.outdated", { count: p.outdated.length })}</h2>
             {canDeploy && p.outdated.length > 0 && (
-              <Link className="btn btn-primary btn-sm" to={deployUrl(p.outdated.map((o) => o.machine_id))}>
+              <ActionLink
+                className="btn btn-primary btn-sm"
+                to={deployUrl(p.outdated.map((o) => o.machine_id))}
+              >
                 {t("packages.deployOutdated")}
-              </Link>
+              </ActionLink>
             )}
           </div>
           {!p.detect_name ? (

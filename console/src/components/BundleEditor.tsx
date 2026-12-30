@@ -5,8 +5,7 @@ import { useApi } from "../api/useApi";
 import type { Package } from "../api/client";
 import { BerAI } from "./BerAI";
 
-import { safePrompt, type Prompt } from "./prompt";
-import { PackagePrompt, PromptFields } from "./PromptFields";
+import { restartStep, safePrompt, type Prompt } from "./prompt";
 type Step = { continue_on_error?: boolean; prompt?: Prompt } & (
   | { kind: "restart" | "notice"; prompt: Prompt }
   | { kind: "deploy_package"; package_id: string }
@@ -140,20 +139,7 @@ export function BundleEditor({
             className="btn btn-ghost"
             type="button"
             disabled={rows.length >= 20}
-            onClick={() =>
-              append([
-                {
-                  kind: "restart",
-                  prompt: {
-                    operation: "restart",
-                    seconds: 300,
-                    deferrals: 1,
-                    defer_minutes: 15,
-                    message: "",
-                  },
-                },
-              ])
-            }
+            onClick={() => append([restartStep()])}
           >
             + {t("actions.kind.restart")}
           </button>
@@ -268,7 +254,7 @@ export function BundleEditor({
                 ))}
               </select>
             ) : s.kind !== "run_command" ? (
-              <PromptFields value={s.prompt} edit={(prompt) => edit({ ...s, prompt })} />
+              <p className="hint">{t(`bundle.settingsIn.${s.kind}`)}</p>
             ) : (
               <>
                 <label>
@@ -290,9 +276,6 @@ export function BundleEditor({
                   />
                 )}
               </>
-            )}
-            {s.kind === "deploy_package" && (
-              <PackagePrompt value={s.prompt} edit={(prompt) => edit({ ...s, prompt })} />
             )}
             <label className="check">
               <input

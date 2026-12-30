@@ -6,7 +6,8 @@ import { useApi } from "../api/useApi";
 import { useAuth } from "../auth/AuthProvider";
 import { KevBadge, PlatformIcon, RiskBadge, SeverityBadge } from "../components/Badges";
 import { BuildPill } from "../components/BuildPill";
-import { DeployForm } from "./CatalogPage";
+import { useActionWindows } from "../components/windowContext";
+import { DeployForm } from "../components/DeployForm";
 import { formatNumber, formatRelative } from "../format";
 
 const NEW_RULES: PolicyRules = {
@@ -300,6 +301,13 @@ export function RemediationPage() {
     return () => window.clearInterval(h);
   }, [busy, reload]);
 
+  const windows = useActionWindows();
+  const deployItem = (n: Need) => ({ ...n, id: n.kind === "patch" ? `msu:${n.id}` : n.id });
+  function queued(name: string, count: number) {
+    setNotice({ kind: "info", text: t("catalog.queued", { name, count }) });
+    window.setTimeout(reload, 1000);
+  }
+
   const canFix = (n: Need) =>
     can("packages.upload") &&
     can(n.kind === "patch" ? "actions.deploy_patch" : "actions.deploy_package") &&
@@ -385,12 +393,11 @@ export function RemediationPage() {
             <DeployForm
               key={`${selected.kind}-${selected.id}`}
               remediation={selected.kind}
-              item={{ ...selected, id: selected.kind === "patch" ? `msu:${selected.id}` : selected.id }}
+              item={deployItem(selected)}
               onCancel={() => setSelected(null)}
               onDone={(count) => {
-                setNotice({ kind: "info", text: t("catalog.queued", { name: selected.name, count }) });
                 setSelected(null);
-                window.setTimeout(reload, 1000);
+                queued(selected.name, count);
               }}
             />
           </section>
@@ -479,7 +486,13 @@ export function RemediationPage() {
                         disabled={!!selected}
                         onClick={() => {
                           setNotice(null);
-                          setSelected(n);
+                          if (windows)
+                            windows.openCatalog({
+                              item: deployItem(n),
+                              remediation: n.kind,
+                              onDone: (count) => queued(n.name, count),
+                            });
+                          else setSelected(n);
                         }}
                       >
                         {t("remediation.fix")}

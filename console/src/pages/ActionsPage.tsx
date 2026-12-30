@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router";
 import type { Action, Page } from "../api/client";
 import { useApi } from "../api/useApi";
 import { useAuth } from "../auth/AuthProvider";
+import { ActionLink } from "../components/ActionLink";
 import { ActionProgress, ActionStatusPill } from "../components/ActionBadges";
 import { DataTable } from "../components/DataTable";
 import { columnHelper } from "../components/tableFeatures";
@@ -83,9 +84,9 @@ export function ActionsPage() {
           <p className="muted">{t("actions.subtitle")}</p>
         </div>
         {canCreate && (
-          <Link className="btn btn-primary" to="/aksiyonlar/yeni">
+          <ActionLink className="btn btn-primary" to="/aksiyonlar/yeni">
             {t("actions.new")}
-          </Link>
+          </ActionLink>
         )}
       </header>
       <section className="card">

@@ -7,7 +7,79 @@
     "minutes": "Her erteleme (dakika)",
     "force": "Süre dolduğunda yeniden başlatmayı zorla. Kaydedilmemiş veriler kaybolabilir.",
     "install": "Kurulum öncesi geri sayım ve Şimdi başlat düğmesi göster",
-    "hint": "Etkin Windows konsol oturumu gerekir. Otomatik tekrar kapalıdır."
+    "hint": "Etkin Windows konsol oturumu gerekir. Otomatik tekrar kapalıdır.",
+    "templatesLabel": "Hazır mesaj şablonları",
+    "replace": "Yazdığınız mesaj şablonla değiştirilsin mi?",
+    "preview": "Kullanıcının göreceği pencere",
+    "total": "En uzun erteleme: {{defer}} · Geri sayımlarla toplam: {{total}}",
+    "problem": {
+      "message": "mesaj yazın (en fazla 500 karakter)",
+      "seconds": "geçerli bir geri sayım girin (en fazla 3600 sn)",
+      "deferrals": "erteleme hakkı 0–5",
+      "minutes": "erteleme süresi 1–240 dakika",
+      "window": "geri sayım ve ertelemeler {{hours}} saatlik geçerlilik süresini aşıyor"
+    },
+    "templates": {
+      "notice": {
+        "a": {
+          "label": "Planlı bakım",
+          "text": "Planlı bakım çalışması yapılacaktır. Çalışmalarınızı kaydedin."
+        },
+        "b": {
+          "label": "Güvenlik",
+          "text": "Bilgisayarınıza güvenlik güncellemeleri uygulanacaktır."
+        },
+        "c": {
+          "label": "Bilgi",
+          "text": "BT ekibinden bilgilendirme: "
+        }
+      },
+      "deploy_package": {
+        "a": {
+          "label": "Kurulum",
+          "text": "Bilgisayarınıza bir uygulama kurulacak. Açık çalışmalarınızı kaydedin."
+        },
+        "b": {
+          "label": "Güncelleme",
+          "text": "Bir uygulama güncellenecek. Lütfen uygulamayı kapatın."
+        },
+        "c": {
+          "label": "Güvenlik",
+          "text": "Güvenlik güncellemesi kurulacak. Çalışmalarınızı kaydedip kurulumu başlatın."
+        }
+      },
+      "restart": {
+        "a": {
+          "label": "Güncelleme",
+          "text": "Güncellemelerin tamamlanması için bilgisayarınızın yeniden başlatılması gerekiyor."
+        },
+        "b": {
+          "label": "Güvenlik",
+          "text": "Güvenlik güncellemesi için yeniden başlatma gerekiyor. Çalışmalarınızı kaydedin."
+        },
+        "c": {
+          "label": "Bakım",
+          "text": "Planlı bakım için bilgisayarınız yeniden başlatılacak."
+        }
+      }
+    },
+    "screen": {
+      "title": {
+        "notice": "Bilgilendirme",
+        "restart": "Bilgisayarı yeniden başlat",
+        "deploy_package": "Paket kurulumu"
+      },
+      "button": {
+        "notice": "Anladım",
+        "restart": "Şimdi yeniden başlat",
+        "deploy_package": "Şimdi başlat"
+      },
+      "defer": "{{minutes}} dk ertele ({{left}} hak)",
+      "forced": "Çalışmanızı kaydedin. Süre sonunda zorunlu yeniden başlatma",
+      "optional": "Yalnızca onaylarsanız yeniden başlatılır. Kalan süre",
+      "install": "Kurulum otomatik başlayacak",
+      "empty": "(mesaj yazılmadı)"
+    }
   },
   "bundle": {
     "resubmit": "Yeniden gönder",
@@ -23,7 +95,11 @@
     "load": "Şablon seç",
     "append": "Adımlara ekle",
     "error": "Şablon geçersiz veya içeriği kullanılamıyor.",
-    "confirm": "{{name}} · {{steps}} adım\nHedef: {{scope}}\nGönderilsin mi?"
+    "confirm": "{{name}} · {{steps}} adım\nHedef: {{scope}}\nGönderilsin mi?",
+    "settingsIn": {
+      "notice": "İleti ayarları Kullanıcı bildirimi sekmesinde.",
+      "restart": "Ayarlar Yeniden başlatma sekmesinde."
+    }
   },
   "ai": {
     "help": "Konsol hakkında bir soru sor. Yalnızca yazdığın metin yerel modele gönderilir. Gizli bilgi paylaşma.",
@@ -1466,6 +1542,57 @@
       "uninstall_previous": "Eski sürüm kaldırılarak kurulur; elle gönderin.",
       "installer_type": "Farklı yükleyici türüyle kurulmuş; elle gönderin.",
       "macos_system": "macOS sistem güncellemesi kullanıcı onayı ister."
+    }
+  },
+  "window": {
+    "dock": "Küçültülmüş pencereler",
+    "restore": "Geri getir",
+    "minimize": "Küçült",
+    "maximize": "Büyüt",
+    "shrink": "Küçük boyuta dön",
+    "close": "Kapat",
+    "discard": "Kaydedilmemiş taslak silinsin mi?",
+    "limit": "En fazla {{max}} pencere açılabilir. Önce birini kapatın.",
+    "targets": "{{machines}} makine, {{groups}} grup",
+    "send": "Gönder",
+    "sendNamed": "Gönder: {{name}}",
+    "incomplete": "eksik veya hatalı",
+    "ready": "Gönderime hazır.",
+    "missing": "Eksik:",
+    "off": "Kapalı",
+    "addRestart": "Sona yeniden başlatma adımı ekle",
+    "noNotifySteps": "Bildirim gösterebilecek adım yok. İçerik sekmesinden paket veya bilgilendirme adımı ekleyin.",
+    "noRestartSteps": "Yeniden başlatma adımı yok.",
+    "decrease": "{{label}}: azalt",
+    "increase": "{{label}}: artır",
+    "hours": "{{n}} sa",
+    "minutes": "{{n}} dk",
+    "tab": {
+      "content": "İçerik",
+      "target": "Hedef",
+      "schedule": "Zamanlama ve yürütme",
+      "notify": "Kullanıcı bildirimi",
+      "restart": "Yeniden başlatma",
+      "summary": "Özet"
+    },
+    "problem": {
+      "settings": "Varsayılan geçerlilik süresi henüz yüklenmedi; bekleyin veya geçerlilik süresini girin.",
+      "permission": "bu tür için yetkiniz yok",
+      "bundleName": "toplu paket adı",
+      "steps": "en az bir adım",
+      "step": "{{n}}. adım tamamlanmadı",
+      "prompt": "{{n}}. adım: {{problem}}",
+      "package": "paket seçin",
+      "command": "komut yazın",
+      "loading": "hedefler yükleniyor",
+      "preset": "ön seçili hedefler yüklenemedi",
+      "targets": "en az bir makine veya grup",
+      "mismatch": "paket platformu hedeflerle uyuşmuyor",
+      "timeout": "zaman aşımı 30–86400 saniye",
+      "bandwidth": "hız sınırı en az 64 kbps",
+      "expires": "geçerlilik 1–720 saat",
+      "retry": "yeniden deneme sayısı 0–5",
+      "retryDelay": "denemeler arası 1–1440 dakika"
     }
   }
 }
