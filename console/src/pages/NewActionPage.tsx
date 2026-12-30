@@ -23,7 +23,23 @@ import { BundleEditor, type BundleRow } from "../components/BundleEditor";
 type Kind = "deploy_package" | "run_command" | "update_agent" | "bundle";
 
 const KINDS: Kind[] = ["deploy_package", "run_command", "update_agent", "bundle"];
+type Baseline = { name: string; steps: BundleRow["step"][] };
 export function NewActionPage() {
+  const [params] = useSearchParams();
+  const source = params.get("baseline");
+  const { t } = useTranslation();
+  const [draft] = useApi<Baseline>(source ? `/api/v1/actions/${encodeURIComponent(source)}/baseline` : null);
+  if (source && draft.status !== "ok")
+    return draft.status === "error" ? (
+      <div role="alert">{t(draft.error, { defaultValue: t("errors.unknown") })}</div>
+    ) : (
+      <p role="status">{t("common.loading")}</p>
+    );
+  return (
+    <ActionForm key={source ?? "new"} baseline={source && draft.status === "ok" ? draft.data : undefined} />
+  );
+}
+function ActionForm({ baseline }: { baseline?: Baseline }) {
   const { t } = useTranslation();
   const { can } = useAuth();
   const navigate = useNavigate();
@@ -40,7 +56,7 @@ export function NewActionPage() {
           ? canCmd
           : canUpdate;
   // İstenen tür yoksa veya izin verilmiyorsa kullanıcının yapabildiği ilk tür seçilir.
-  const requested = params.get("kind") as Kind | null;
+  const requested = baseline ? "bundle" : (params.get("kind") as Kind | null);
   const [kind, setKind] = useState<Kind>(
     requested && KINDS.includes(requested) && kindAllowed(requested)
       ? requested
@@ -48,9 +64,11 @@ export function NewActionPage() {
   );
   // Ajan güncellemesi de kütüphanedeki bir paketi (ajanın MSI/PKG'si) kullanır.
   const usesPackage = kind !== "run_command" && kind !== "bundle";
-  const [rows, setRows] = useState<BundleRow[]>([]);
+  const [rows, setRows] = useState<BundleRow[]>(
+    () => baseline?.steps.map((step) => ({ id: crypto.randomUUID(), step })) ?? [],
+  );
   const [bundleId] = useState(() => crypto.randomUUID());
-  const [bundleName, setBundleName] = useState("");
+  const [bundleName, setBundleName] = useState(baseline?.name.slice(0, 120) ?? "");
   const [packageId, setPackageId] = useState(params.get("package") ?? "");
   const [shell, setShell] = useState<Shell>("powershell");
   const [command, setCommand] = useState("");
@@ -74,7 +92,7 @@ export function NewActionPage() {
 
   const [packages, reloadPackages] = useApi<{ items: Package[] }>("/api/v1/packages");
   const [settings] = useApi<TransferSettings>("/api/v1/settings/transfer");
-  const preset = params.get("machines");
+  const preset = baseline ? null : params.get("machines");
   const [presetResult, setPresetResult] = useState<{ preset: string; status: "ok" | "error" } | null>(null);
   const presetStatus = !preset ? "ok" : presetResult?.preset === preset ? presetResult.status : "loading";
   useEffect(() => {
@@ -146,6 +164,15 @@ export function NewActionPage() {
     }
   }
 
+  const invalidSteps =
+    !rows.length ||
+    rows.some(({ step }) =>
+      step.kind === "deploy_package"
+        ? !packageOptions.some((p) => p.id === step.package_id)
+        : step.kind === "run_command"
+          ? !step.command.trim()
+          : !step.patches.length || step.patches.some((id) => !id),
+    );
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy || !allowed || presetStatus !== "ok") return;
@@ -159,7 +186,7 @@ export function NewActionPage() {
             ),
           ].join(", ");
       if (
-        !rows.length ||
+        invalidSteps ||
         !bundleName.trim() ||
         !scope ||
         !window.confirm(t("bundle.confirm", { name: bundleName, steps: rows.length, scope }))
@@ -172,8 +199,8 @@ export function NewActionPage() {
       const body: Record<string, unknown> = {
         kind,
         name: name.trim(),
-        machine_ids: targets.map((m) => m.id),
-        group_ids: groupIds,
+        machine_ids: targets.map((m) => m.id).sort(),
+        group_ids: [...groupIds].sort(),
         all_machines: allMachines,
         timeout_seconds: timeout,
       };
@@ -210,6 +237,7 @@ export function NewActionPage() {
           {error}
         </div>
       )}
+      {baseline && <p role="status">{t("bundle.freshTargets")}</p>}
       {presetStatus === "error" && (
         <div className="alert alert-danger" role="alert">
           {t("actions.wizard.presetError")}
@@ -554,9 +582,7 @@ export function NewActionPage() {
               (targets.length === 0 && groupIds.length === 0 && !allMachines) ||
               Boolean(mismatch) ||
               (kind === "bundle"
-                ? !bundleName.trim() ||
-                  !rows.length ||
-                  rows.some((r) => r.step.kind === "run_command" && !r.step.command.trim())
+                ? !bundleName.trim() || invalidSteps
                 : usesPackage
                   ? !packageId
                   : !command.trim())

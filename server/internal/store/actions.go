@@ -75,28 +75,30 @@ type RolloutStage struct {
 
 // Action, aksiyon kaydı ve hedef durum sayaçlarıdır.
 type Action struct {
-	ID             string         `json:"id"`
-	Name           string         `json:"name"`
-	Kind           string         `json:"kind"`
-	PackageID      *string        `json:"package_id"`
-	PackageName    string         `json:"package_name"`
-	PackageVersion string         `json:"package_version"`
-	Shell          string         `json:"shell"`
-	Command        string         `json:"command"`
-	TimeoutSeconds int            `json:"timeout_seconds"`
-	BandwidthKbps  int            `json:"bandwidth_kbps"`
-	Status         string         `json:"status"`
-	TargetCount    int            `json:"target_count"`
-	CreatedBy      *string        `json:"created_by"`
-	CreatedByName  string         `json:"created_by_name"`
-	CreatedAt      time.Time      `json:"created_at"`
-	ExpiresAt      time.Time      `json:"expires_at"`
-	ApprovedAt     *time.Time     `json:"approved_at"`
-	CompletedAt    *time.Time     `json:"completed_at"`
-	Counts         map[string]int `json:"counts"`
-	RespectWindows bool           `json:"respect_windows"`
-	Rollout        *Rollout       `json:"rollout"`
-	PausedReason   string         `json:"paused_reason"`
+	BundlePosition  int            `json:"bundle_position,omitempty"`
+	ContinueOnError bool           `json:"continue_on_error,omitempty"`
+	ID              string         `json:"id"`
+	Name            string         `json:"name"`
+	Kind            string         `json:"kind"`
+	PackageID       *string        `json:"package_id"`
+	PackageName     string         `json:"package_name"`
+	PackageVersion  string         `json:"package_version"`
+	Shell           string         `json:"shell"`
+	Command         string         `json:"command"`
+	TimeoutSeconds  int            `json:"timeout_seconds"`
+	BandwidthKbps   int            `json:"bandwidth_kbps"`
+	Status          string         `json:"status"`
+	TargetCount     int            `json:"target_count"`
+	CreatedBy       *string        `json:"created_by"`
+	CreatedByName   string         `json:"created_by_name"`
+	CreatedAt       time.Time      `json:"created_at"`
+	ExpiresAt       time.Time      `json:"expires_at"`
+	ApprovedAt      *time.Time     `json:"approved_at"`
+	CompletedAt     *time.Time     `json:"completed_at"`
+	Counts          map[string]int `json:"counts"`
+	RespectWindows  bool           `json:"respect_windows"`
+	Rollout         *Rollout       `json:"rollout"`
+	PausedReason    string         `json:"paused_reason"`
 	// ReleasedStages, açılmış aşama sayısıdır (kademeli dağıtımda).
 	ReleasedStages int `json:"released_stages"`
 	// Patches, yama dağıtımında kurulan güncellemelerdir.
@@ -153,7 +155,7 @@ const actionSelect = `
 	                 WHERE t.action_id = a.id GROUP BY status) c), '{}'),
 	       a.respect_windows, a.rollout, a.paused_reason,
 	       (SELECT count(DISTINCT stage) FROM action_targets t WHERE t.action_id = a.id AND t.released), a.patches,
-	       a.not_before, a.retry_count, a.retry_delay_minutes
+	       a.not_before, a.retry_count, a.retry_delay_minutes, a.bundle_position, a.continue_on_error
 	FROM actions a LEFT JOIN packages p ON p.id = a.package_id`
 
 func scanAction(row interface{ Scan(...any) error }) (*Action, error) {
@@ -161,10 +163,28 @@ func scanAction(row interface{ Scan(...any) error }) (*Action, error) {
 	if err := row.Scan(&a.ID, &a.Name, &a.Kind, &a.PackageID, &a.PackageName, &a.PackageVersion, &a.Shell, &a.Command,
 		&a.TimeoutSeconds, &a.BandwidthKbps, &a.Status, &a.TargetCount, &a.CreatedBy, &a.CreatedByName, &a.CreatedAt,
 		&a.ExpiresAt, &a.ApprovedAt, &a.CompletedAt, &a.Counts, &a.RespectWindows, &a.Rollout, &a.PausedReason,
-		&a.ReleasedStages, &a.Patches, &a.NotBefore, &a.RetryCount, &a.RetryDelayMinutes); err != nil {
+		&a.ReleasedStages, &a.Patches, &a.NotBefore, &a.RetryCount, &a.RetryDelayMinutes, &a.BundlePosition, &a.ContinueOnError); err != nil {
 		return nil, notFound(err)
 	}
 	return &a, nil
+}
+
+// BaselineActions geçmişteki tek işi veya aynı gönderimin tüm sıralı adımlarını okur.
+func (s *Store) BaselineActions(ctx context.Context, id string) ([]Action, error) {
+	rows, err := s.pool.Query(ctx, actionSelect+` WHERE a.id=$1 OR a.bundle_id=(SELECT bundle_id FROM actions WHERE id=$1) ORDER BY a.bundle_position`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Action
+	for rows.Next() {
+		a, err := scanAction(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *a)
+	}
+	return out, rows.Err()
 }
 
 // GetAction, aksiyonu sayaçlarıyla döner.

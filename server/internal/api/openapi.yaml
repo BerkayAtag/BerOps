@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: BerOps API
-  version: 1.5.0
+  version: 1.6.0
   description: |
     BerOps konsol ve ajan API'si.
 
@@ -864,6 +864,29 @@ paths:
       parameters: [{ $ref: "#/components/parameters/ID" }]
       responses:
         "200": { description: "action (retry_count, retry_delay_minutes dahil), targets (attempts, next_attempt_at dahil)" }
+  /api/v1/actions/{id}/baseline:
+    get:
+      tags: [Aksiyonlar]
+      summary: Tekil işi veya sıralı paket adımlarını hedefsiz taslak olarak getir
+      security: [{ session: [] }]
+      x-ber-permission: machines.read
+      description: Makine kapsamı ve her adımın gönderim izni ayrıca denetlenir. Hedefler ve onay kopyalanmaz.
+      parameters: [{ $ref: "#/components/parameters/ID" }]
+      responses:
+        "200":
+          description: Gönderilmemiş taslak
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, steps]
+                properties:
+                  name: { type: string }
+                  steps: { type: array, items: { type: object }, minItems: 1, maxItems: 20 }
+        "400": { description: Desteklenmeyen tür }
+        "403": { description: Yetki yetersiz }
+        "404": { description: İş bulunamadı }
+        "409": { description: Paket bulunamadı }
   /api/v1/actions/{id}/approve:
     post:
       tags: [Aksiyonlar]

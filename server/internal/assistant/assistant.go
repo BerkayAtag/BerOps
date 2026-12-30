@@ -121,12 +121,12 @@ func (c *Client) Chat(ctx context.Context, r Request) (Reply, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	system := helpPrompt
+	system := helpPrompt + "\nTürkçe soruları açık ve doğru Türkçeyle, kısa adımlarla yanıtla. Canlı makine sayısı veya durumu uydurma. Yalnızca ilgili ürün bilgilerini kullan:\n" + guide(r.Message)
 	if draft {
-		system = draftPrompt + r.Shell
+		system = shellGuide + draftPrompt + r.Shell
 	}
 	body, err := json.Marshal(map[string]any{
-		"model": model, "stream": false, "think": false, "format": "json",
+		"model": model, "stream": false, "think": false, "format": replyFormat(r),
 		"options":  map[string]any{"num_ctx": 4096, "num_predict": 768, "temperature": 0.2},
 		"messages": []map[string]string{{"role": "system", "content": system}, {"role": "user", "content": r.Message}},
 	})

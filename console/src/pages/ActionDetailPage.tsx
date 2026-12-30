@@ -102,6 +102,11 @@ export function ActionDetailPage() {
           </span>
         </div>
         <div className="report-actions">
+          {can(kindPerm) && ["deploy_package", "deploy_patch", "run_command"].includes(a.kind) && (
+            <Link className="btn btn-ghost" to={`/aksiyonlar/yeni?baseline=${a.id}`}>
+              {t("bundle.resubmit")}
+            </Link>
+          )}
           {a.status === "pending_approval" && can("actions.approve") && !mine && (
             <>
               <button type="button" className="btn btn-primary" onClick={() => void transition("approve")}>
@@ -272,6 +277,10 @@ export function ActionDetailPage() {
                       </td>
                       <td>
                         <TargetStatusPill status={tg.status} />
+                        {tg.status === "downloading" && <small>{t("bundle.downloadHint")}</small>}
+                        {tg.exit_code === 3010 && a.kind === "deploy_package" && (
+                          <small>{t("bundle.restartHint")}</small>
+                        )}
                         {tg.reboot_required && (
                           <span className="pill pill-warning">{t("actions.rebootTag")}</span>
                         )}

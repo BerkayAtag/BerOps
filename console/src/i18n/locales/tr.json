@@ -1,5 +1,9 @@
 {
   "bundle": {
+    "resubmit": "Yeniden gönder",
+    "freshTargets": "Adımlar kopyalandı. Hedefleri ve gönderim ayarlarını yeniden seçin. Önceki onay geçerli değildir.",
+    "downloadHint": "Son ajan bildirimi: indirme. Kurulum sonucu henüz alınmadı.",
+    "restartHint": "3010: Kurulum tamamlandı, yeniden başlatma gerekiyor.",
     "name": "Toplu paket adı",
     "up": "Yukarı taşı",
     "down": "Aşağı taşı",
