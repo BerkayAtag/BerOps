@@ -20,6 +20,40 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+it("yeniden gönderimde eski hedefleri ve URL hedeflerini taşımaz", async () => {
+  const fetcher = vi.fn((url: string, init?: RequestInit) => {
+    if (url.endsWith("/auth/me"))
+      return json({
+        user: { id: "u", username: "test", role: "admin", source: "local" },
+        permissions: ["actions.run_command", "machines.read"],
+        csrf_token: "c",
+      });
+    if (url.endsWith("/old/baseline"))
+      return json({
+        name: "Pilot",
+        steps: [{ kind: "run_command", shell: "cmd", command: "hostname" }],
+        machine_ids: ["old"],
+      });
+    if (init?.method === "POST") throw Error("Beklenmeyen gönderim");
+    return json({ items: [], total: 0 });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(
+    <MemoryRouter initialEntries={["/aksiyonlar/yeni?baseline=old&machines=old"]}>
+      <ThemeProvider>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </ThemeProvider>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByDisplayValue("Pilot")).toBeInTheDocument();
+  expect(screen.getByDisplayValue("hostname")).toBeInTheDocument();
+  expect(
+    fetcher.mock.calls.some(([url, init]) => url.includes("page_size=500") || init?.method === "POST"),
+  ).toBe(false);
+});
+
 it("ön seçili makine ilk 500 kayıt dışında olsa da dağıtım hedefine eklenir", async () => {
   const id = "00000000-0000-4000-8000-000000000501";
   vi.stubGlobal(

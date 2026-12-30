@@ -193,6 +193,7 @@ func (s *Server) ConsoleHandler() http.Handler {
 	mux.Handle("POST /api/v1/actions", s.authed("", s.handleCreateAction))
 	mux.Handle("GET /api/v1/actions", s.authed(auth.PermMachinesRead, s.handleListActions))
 	mux.Handle("GET /api/v1/actions/{id}", s.authed(auth.PermMachinesRead, s.handleGetAction))
+	mux.Handle("GET /api/v1/actions/{id}/baseline", s.authed(auth.PermMachinesRead, s.handleBaseline))
 	mux.Handle("POST /api/v1/actions/{id}/approve", s.authed("", s.handleActionTransition("approve")))
 	mux.Handle("POST /api/v1/actions/{id}/reject", s.authed("", s.handleActionTransition("reject")))
 	mux.Handle("POST /api/v1/actions/{id}/cancel", s.authed("", s.handleActionTransition("cancel")))

@@ -1,5 +1,9 @@
 # Varsayımlar ve Kararlar
 
+1.6.0: Aksiyonlar → iş ayrıntısı → Yeniden gönder, geçmiş kaydı değiştirmeden tüm adımları yeni bir taslağa alır. Hedef, zamanlama ve onay taşınmaz. Kalıcı dosya için JSON dışa aktarımı kullanın; komutlara sır yazmayın. BerAI yerel ve sürüme bağlı bilgi notları kullanır; model ağırlıkları değişmez.
+
+EN: Actions → details → Resubmit copies the ordered steps, not targets, schedule or approvals. Export JSON for archival; keep secrets out of commands. BerAI uses local versioned reference notes, not fine-tuned weights.
+
 1.5.0: Yeni aksiyon → Toplu paket. Şablon hedef içermez; komutlar açık metindir. Paket kimlikleri aynı sunucuda geçerlidir. En fazla 20 adım ve 20.000 hedef-adım. Sıra makine başınadır. Hata varsayılan olarak sonraki adımları durdurur. BerAI için sunucuda yerel Ollama gerekir. Windows sunucu dizinindeki `BerAI.cmd` isteğe bağlıdır; eksik modeli internetten indirir, ağırlıklar MSI içinde değildir.
 
 EN: New action → Bundle. Templates omit targets, store commands in plain text and reference server-local packages. Up to 20 steps and 20,000 target-steps. Execution stops on failure per machine by default. BerAI requires local Ollama on the server. Optional `BerAI.cmd` downloads missing weights; they are not embedded in the MSI.

@@ -42,6 +42,20 @@ func TestBundleOrder(t *testing.T) {
 	expectStatus(t, r, 403, "yetki")
 	r, out := admin.do("POST", "/api/v1/actions", body, true)
 	expectStatus(t, r, 201, "toplu paket")
+	path := fmt.Sprintf("/api/v1/actions/%s/baseline", out["id"])
+	r, snapshot := admin.do("GET", path, nil, true)
+	expectStatus(t, r, 200, "hedefsiz şablon")
+	steps, ok := snapshot["steps"].([]any)
+	if !ok || len(steps) != 2 || snapshot["machine_ids"] != nil || snapshot["bundle_id"] != nil || snapshot["name"] != "Pilot" {
+		t.Fatal("şablon kapsamı veya adı")
+	}
+	for i, original := range []map[string]any{first, second} {
+		if steps[i].(map[string]any)["patches"].([]any)[0] != original["patches"].([]string)[0] {
+			t.Fatal("adım sırası")
+		}
+	}
+	r, _ = tech.do("GET", path, nil, true)
+	expectStatus(t, r, 403, "şablon yetkisi")
 	r, _ = admin.do("POST", "/api/v1/actions", body, true)
 	expectStatus(t, r, 409, "mükerrer istek")
 	for i, step := range []map[string]any{first, second} {

@@ -19,6 +19,56 @@ type bundleStep struct {
 	ContinueOnError bool     `json:"continue_on_error"`
 }
 
+// handleBaseline hedef, imza, takvim ve onayı taşımadan gönderim taslağı üretir.
+func (s *Server) handleBaseline(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	source, ok := s.actionFromPath(w, r)
+	if !ok {
+		return
+	}
+	if _, ok = s.visibleActionTargets(w, r, sess, source); !ok {
+		return
+	}
+	actions, err := s.store.BaselineActions(r.Context(), source.ID)
+	if err != nil || len(actions) == 0 {
+		writeError(w, 500, codeInternal, "Şablon okunamadı")
+		return
+	}
+	steps := make([]bundleStep, 0, len(actions))
+	for _, a := range actions {
+		if !s.requirePerm(w, r, sess, kindPermission(a.Kind)) {
+			return
+		}
+		step := bundleStep{Kind: a.Kind, ContinueOnError: a.ContinueOnError}
+		switch a.Kind {
+		case protocol.JobDeployPackage:
+			if a.PackageID == nil || a.PackageName == "" {
+				writeError(w, 409, codeConflict, "Paket artık mevcut değil")
+				return
+			}
+			step.PackageID = *a.PackageID
+		case protocol.JobDeployPatch:
+			step.Patches = a.Patches
+		case protocol.JobRunCommand:
+			if a.Shell != "cmd" && a.Shell != "powershell" {
+				writeError(w, 400, codeInvalidRequest, "Desteklenmeyen kabuk")
+				return
+			}
+			step.Command = a.Command
+			step.Shell = a.Shell
+		default:
+			writeError(w, 400, codeInvalidRequest, "Bu iş şablon olarak kullanılamaz")
+			return
+		}
+		steps = append(steps, step)
+	}
+	name := actions[0].Name
+	if actions[0].BundlePosition > 0 {
+		name = strings.TrimSuffix(name, fmt.Sprintf(" [1/%d] · %s", len(actions), actions[0].Kind))
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, 200, map[string]any{"name": name, "steps": steps})
+}
+
 // createBundle, tekil gönderim ile aynı kapsam ve izin denetimlerini her adıma uygular.
 func (s *Server) createBundle(w http.ResponseWriter, r *http.Request, sess *store.Session, req createActionRequest) {
 	req.Name = strings.TrimSpace(req.Name)

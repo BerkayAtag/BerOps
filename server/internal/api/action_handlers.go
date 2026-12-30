@@ -1029,10 +1029,17 @@ func (s *Server) handleGetAction(w http.ResponseWriter, r *http.Request, sess *s
 	if !ok {
 		return
 	}
+	targets, ok := s.visibleActionTargets(w, r, sess, a)
+	if ok {
+		writeJSON(w, http.StatusOK, map[string]any{"action": a, "targets": targets})
+	}
+}
+
+func (s *Server) visibleActionTargets(w http.ResponseWriter, r *http.Request, sess *store.Session, a *store.Action) ([]store.ActionTarget, bool) {
 	targets, err := s.store.ListActionTargets(r.Context(), a.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, codeInternal, "Sunucu hatası")
-		return
+		return nil, false
 	}
 	// Kapsamlı kullanıcı yalnızca kapsamındaki hedefleri görür; hiçbiri yoksa ve aksiyonu
 	// kendisi oluşturmadıysa aksiyon "bulunamadı" sayılır.
@@ -1046,11 +1053,11 @@ func (s *Server) handleGetAction(w http.ResponseWriter, r *http.Request, sess *s
 		mine := a.CreatedBy != nil && *a.CreatedBy == sess.User.ID
 		if len(visible) == 0 && !mine {
 			writeError(w, http.StatusNotFound, codeNotFound, "Aksiyon bulunamadı")
-			return
+			return nil, false
 		}
 		targets = visible
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"action": a, "targets": targets})
+	return targets, true
 }
 
 // handleActionTransition, onay, red ve iptal işlemleridir.

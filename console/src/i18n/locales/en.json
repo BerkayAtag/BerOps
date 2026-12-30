@@ -1,5 +1,9 @@
 {
   "bundle": {
+    "resubmit": "Resubmit",
+    "freshTargets": "Steps copied. Select targets and deployment settings again. Previous approval does not carry over.",
+    "downloadHint": "Last agent report: downloading. No installation result yet.",
+    "restartHint": "3010: Installation completed. Restart required.",
     "name": "Bundle name",
     "up": "Move up",
     "down": "Move down",

@@ -1,5 +1,9 @@
 # Roller ve Yetkiler
 
+`GET /api/v1/actions/{id}/baseline`: `machines.read`, kaynak işin makine kapsamı ve her adım için ilgili `actions.deploy_package`, `actions.deploy_patch` veya `actions.run_command` izni gerekir. Yeni gönderim bütün denetimlerden tekrar geçer.
+
+EN: Reading a baseline requires machine visibility and the deployment permission for each step. Resubmission repeats all authorization and approval checks.
+
 `POST /api/v1/actions` → `bundle`: Her adımın tekil aksiyon yetkisi, hedef kapsamı ve komut onayı korunur. Geçersiz adımda hiçbir iş kaydedilmez.
 
 EN: Each bundle step requires its own permission, target scope and applicable command approval. Validation is atomic.

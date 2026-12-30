@@ -5,6 +5,12 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) esas alınara
 
 ## [Yayımlanmamış]
 
+## [1.6.0] — 2026-12-30
+
+- Tekil işleri ve toplu paketleri yeni hedeflerle yeniden gönderme, çoklu yama seçimi.
+- BerAI için Türkçe ürün bilgisi ve kabuğa özel örnekler. İndirme ve 3010 durum açıklamaları; Windows sunucu ve ajan MSI simgeleri.
+- EN: Resubmit individual jobs and bundles with fresh targets, select multiple patches, use local assistant guidance, view download/restart hints and Windows installer icons.
+
 ## [1.5.0] — 2026-12-30
 
 - İyileştirmede hedef ve dağıtım seçenekleri; sıralı yazılım, yama ve komut adımları ile taşınabilir JSON şablonları.

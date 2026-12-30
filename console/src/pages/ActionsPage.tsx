@@ -26,7 +26,11 @@ export function ActionsPage() {
     page_size: String(pagination.pageSize),
   });
   const [list] = useApi<Page<Action>>(`/api/v1/actions?${q}`);
-  const canCreate = can("actions.deploy_package") || can("actions.run_command") || can("agents.manage");
+  const canCreate =
+    can("actions.deploy_package") ||
+    can("actions.run_command") ||
+    can("agents.manage") ||
+    can("actions.deploy_patch");
 
   const columns = useMemo(
     () => [

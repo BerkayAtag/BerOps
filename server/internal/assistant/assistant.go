@@ -112,6 +112,28 @@ func (c *Client) Chat(ctx context.Context, r Request) (Reply, error) {
 	if (!draft && r.Mode != "help") || (draft && !validShell(r.Shell)) || strings.TrimSpace(r.Message) == "" || len(r.Message) > maxMessage {
 		return Reply{}, apperr.Invalid
 	}
+	if !draft && installerRestart.MatchString(r.Message) {
+		q := strings.ToLower(r.Message)
+		if strings.Contains(q, "kurulum") || strings.Contains(q, "msi") || strings.Contains(q, "installer") || strings.Contains(q, "kodu") || strings.TrimSpace(q) == "3010" {
+			return Reply{Text: restartNote}, nil
+		}
+	}
+	if result, ok := localDraft(r); ok {
+		return result, nil
+	}
+	if text, ok := verified(r.Message); ok && !draft {
+		return Reply{Text: text}, nil
+	}
+	result, err := c.generate(ctx, r)
+	if err != nil && !draft && ctx.Err() == nil {
+		if notes := guide(r.Message); notes != "" {
+			return Reply{Text: "Model yanıtı alınamadı. Yerel rehber:\n" + notes}, nil
+		}
+	}
+	return result, err
+}
+
+func (c *Client) generate(ctx context.Context, r Request) (Reply, error) {
 	select {
 	case c.slots <- struct{}{}:
 		defer func() { <-c.slots }()
@@ -121,12 +143,16 @@ func (c *Client) Chat(ctx context.Context, r Request) (Reply, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	system := helpPrompt
-	if draft {
-		system = draftPrompt + r.Shell
+	system := helpPrompt + "\nTürkçe soruları açık ve doğru Türkçeyle, kısa adımlarla yanıtla. Canlı makine sayısı veya durumu uydurma. Yalnızca ilgili ürün bilgilerini kullan:\n" + guide(r.Message)
+	if r.Mode == "draft" {
+		examples := "PowerShell 5.1: Get-Date, Get-Service -Name Spooler, Get-Process, Get-NetIPConfiguration, Get-HotFix, Get-CimInstance Win32_OperatingSystem."
+		if r.Shell == "cmd" {
+			examples = "CMD: date /t & time /t, sc.exe query Spooler, tasklist, ipconfig /all, systeminfo, ver. WMIC kurulu varsayma. PowerShell sözdizimi kullanma."
+		}
+		system = shellGuide + examples + "\n" + draftPrompt + r.Shell
 	}
 	body, err := json.Marshal(map[string]any{
-		"model": model, "stream": false, "think": false, "format": "json",
+		"model": model, "stream": false, "think": false, "format": replyFormat(r),
 		"options":  map[string]any{"num_ctx": 4096, "num_predict": 768, "temperature": 0.2},
 		"messages": []map[string]string{{"role": "system", "content": system}, {"role": "user", "content": r.Message}},
 	})

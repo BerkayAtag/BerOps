@@ -44,6 +44,7 @@ $placeholder = 'BEROPS1:' + ('.' * 1016)
 wix build -arch x64 -culture tr-TR `
   -ext WixToolset.Util.wixext `
   -d BundlePlaceholder=$placeholder `
+  -d ProductIcon=$(Join-Path $here 'BerOps.ico') `
   -d Version=$msiVersion -d AgentExe=$((Resolve-Path $AgentExe).Path) `
   -o (Join-Path $OutDir "BerOps-Agent-x64.msi") `
   (Join-Path $here 'agent\BerAgent.wxs')
@@ -58,6 +59,7 @@ if ($MacAgentPkg) { Copy-Item $MacAgentPkg (Join-Path $agents 'BerOps-Agent.pkg'
 
 wix build -arch x64 -culture tr-TR `
   -ext WixToolset.Util.wixext -ext WixToolset.UI.wixext -ext WixToolset.Firewall.wixext `
+  -d ProductIcon=$(Join-Path $here 'BerOps.ico') `
   -d Version=$msiVersion -d ServerExe=$((Resolve-Path $ServerExe).Path) `
   -d AssistantScript=$(Join-Path $here 'server\BerAI.cmd') `
   -d ConsoleDir=$((Resolve-Path $ConsoleDir).Path) -d LicenseRtf=$rtf -d AgentsDir=$agents `

@@ -27,6 +27,8 @@
 
     <MajorUpgrade DowngradeErrorMessage="Bu ürünün daha yeni bir sürümü zaten kurulu." />
     <MediaTemplate EmbedCab="yes" />
+    <Icon Id="BerOps.ico" SourceFile="$(ProductIcon)" />
+    <Property Id="ARPPRODUCTICON" Value="BerOps.ico" />
 
     <Property Id="ARPCONTACT" Value="Berkay Atağ" />
     <Property Id="ARPHELPLINK" Value="https://github.com/BerkayAtag/BerOps" />

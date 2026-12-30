@@ -7,7 +7,7 @@ import { BerAI } from "./BerAI";
 
 type Step = { continue_on_error?: boolean } & (
   | { kind: "deploy_package"; package_id: string }
-  | { kind: "deploy_patch"; patches: [string] }
+  | { kind: "deploy_patch"; patches: string[] }
   | { kind: "run_command"; shell: "cmd" | "powershell"; command: string }
 );
 export type BundleRow = { id: string; step: Step };
@@ -81,10 +81,10 @@ export function BundleEditor({
           patch &&
           s.kind === "deploy_patch" &&
           Array.isArray(s.patches) &&
-          s.patches.length === 1 &&
-          patches.some((p) => p.update_id === s.patches[0])
+          s.patches.length > 0 &&
+          s.patches.every((id: string) => patches.some((p) => p.update_id === id))
         )
-          return { ...policy, kind: s.kind, patches: [s.patches[0]] };
+          return { ...policy, kind: s.kind, patches: [...s.patches] };
         if (
           cmd &&
           s.kind === "run_command" &&
@@ -204,10 +204,19 @@ export function BundleEditor({
                 className="select"
                 required
                 aria-label={t("actions.kind.deploy_patch")}
-                value={s.patches[0]}
-                onChange={(e) => edit({ ...s, patches: [e.target.value] })}
+                multiple
+                value={s.patches}
+                onChange={(e) =>
+                  edit({ ...s, patches: Array.from(e.target.selectedOptions, (o) => o.value) })
+                }
               >
-                <option value="">{t("actions.kind.deploy_patch")}</option>
+                {s.patches
+                  .filter((id) => id && !patches.some((p) => p.update_id === id))
+                  .map((id) => (
+                    <option key={id} value={id}>
+                      {id}
+                    </option>
+                  ))}
                 {patches.map((p) => (
                   <option key={p.update_id} value={p.update_id}>
                     {p.kb} {p.title} ({p.platform})
