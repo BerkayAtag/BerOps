@@ -40,10 +40,19 @@ Set-Content -Path $rtf -Encoding ascii -Value "{\rtf1\ansi\deff0{\fonttbl{\f0 Co
 
 # Konsolun indirme anında doldurduğu yer tutucu: shared/bundle ile aynı uzunlukta (1024) olmalı.
 $placeholder = 'BEROPS1:' + ('.' * 1016)
+$promptExe = Join-Path $OutDir 'BerOps-Prompt.exe'
+$tokens = Get-Content (Join-Path $here '..\..\design\tokens.css') -Raw
+if ($tokens -notmatch '--ber-primary:\s*(#[0-9a-fA-F]{6});') { throw 'Renk bulunamadı' }
+$promptSource = Join-Path $OutDir 'Prompt.g.cs'
+(Get-Content (Join-Path $here 'agent\Prompt.cs') -Raw -Encoding UTF8).Replace('BER_PRIMARY',$Matches[1]) | Set-Content $promptSource -Encoding UTF8
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /codepage:65001 "/win32icon:$here\BerOps.ico" "/out:$promptExe" $promptSource
+if ($LASTEXITCODE -ne 0) { throw 'Bildirim derlenemedi' }
+Remove-Item $promptSource
 
 wix build -arch x64 -culture tr-TR `
   -ext WixToolset.Util.wixext `
   -d BundlePlaceholder=$placeholder `
+  -d PromptExe=$promptExe `
   -d ProductIcon=$(Join-Path $here 'BerOps.ico') `
   -d Version=$msiVersion -d AgentExe=$((Resolve-Path $AgentExe).Path) `
   -o (Join-Path $OutDir "BerOps-Agent-x64.msi") `

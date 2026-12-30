@@ -5,6 +5,12 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) esas alınara
 
 ## [Yayımlanmamış]
 
+## [1.7.0] — 2026-12-30
+
+- Windows MSI ajanında bilgilendirme, kurulum öncesi geri sayım ve ertelenebilir yeniden başlatma. Zorlama varsayılan olarak kapalıdır.
+- BerAI yerel ürün rehberinden seçtiği kaynağı doğrular; model ağırlıkları değişmedi.
+- Windows MSI agents: notices, pre-install countdown and deferrable restarts. Forced restart is opt-in. BerAI checks local references without retraining.
+
 ## [1.6.0] — 2026-12-30
 
 - Tekil işleri ve toplu paketleri yeni hedeflerle yeniden gönderme, çoklu yama seçimi.

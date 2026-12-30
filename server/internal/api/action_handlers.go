@@ -496,13 +496,14 @@ func (s *Server) handlePutTransferSettings(w http.ResponseWriter, r *http.Reques
 // --- Aksiyonlar ---
 
 type createActionRequest struct {
-	BundleID  string       `json:"bundle_id"`
-	Steps     []bundleStep `json:"steps"`
-	Name      string       `json:"name"`
-	Kind      string       `json:"kind"`
-	PackageID string       `json:"package_id"`
-	Shell     string       `json:"shell"`
-	Command   string       `json:"command"`
+	Prompt    *protocol.Prompt `json:"prompt,omitempty"`
+	BundleID  string           `json:"bundle_id"`
+	Steps     []bundleStep     `json:"steps"`
+	Name      string           `json:"name"`
+	Kind      string           `json:"kind"`
+	PackageID string           `json:"package_id"`
+	Shell     string           `json:"shell"`
+	Command   string           `json:"command"`
 	// Patches, deploy_patch için kurulacak güncellemelerdir (Windows UpdateID / macOS etiketi).
 	Patches []string `json:"patches"`
 	// RestartMessage ve RestartDelayMinutes, restart aksiyonunda kullanıcıya gösterilen ileti ve
@@ -555,7 +556,7 @@ func kindPermission(kind string) auth.Permission {
 		return auth.PermActionsRunCommand
 	case protocol.JobDeployPatch, protocol.JobRestart:
 		return auth.PermActionsDeployPatch
-	case protocol.JobCollectLogs:
+	case protocol.JobCollectLogs, protocol.JobNotice:
 		return auth.PermMachinesManage
 	case protocol.JobUpdateAgent:
 		return auth.PermAgentsManage
@@ -577,7 +578,7 @@ func (s *Server) handleCreateAction(w http.ResponseWriter, r *http.Request, sess
 
 func (s *Server) prepareAction(w http.ResponseWriter, r *http.Request, sess *store.Session, req createActionRequest, collect func(actionDraft)) {
 	switch req.Kind {
-	case protocol.JobDeployPackage, protocol.JobRunCommand, protocol.JobDeployPatch, protocol.JobRestart, protocol.JobCollectLogs,
+	case protocol.JobDeployPackage, protocol.JobRunCommand, protocol.JobDeployPatch, protocol.JobRestart, protocol.JobCollectLogs, protocol.JobNotice,
 		protocol.JobUpdateAgent:
 	default:
 		writeError(w, http.StatusBadRequest, codeInvalidRequest,
@@ -699,8 +700,24 @@ func (s *Server) prepareAction(w http.ResponseWriter, r *http.Request, sess *sto
 			req.NotBefore = nil
 		}
 	}
+	if req.Prompt != nil || req.Kind == protocol.JobNotice {
+		if !req.Prompt.Valid() || req.Prompt.Operation != req.Kind || req.RestartDelayMinutes != 0 || req.RestartMessage != "" || req.Command != "" || req.Shell != "" || len(req.Patches) != 0 || (req.Kind != protocol.JobDeployPackage && req.PackageID != "") || req.RetryCount != 0 {
+			writeError(w, 400, codeInvalidRequest, "Bildirim ayarları geçersiz; otomatik yeniden deneme kapalı olmalı")
+			return
+		}
+		if req.Prompt.Force && !s.requirePerm(w, r, sess, auth.PermMachinesManage) {
+			return
+		}
+		for _, p := range platforms {
+			if p.Platform != protocol.PlatformWindows || !slices.Contains(p.Capabilities, protocol.JobInteractive) {
+				writeError(w, 400, codeInvalidRequest, "Bildirim için güncel Windows ajanı gerekli")
+				return
+			}
+		}
+	}
 	job := protocol.Job{
-		Kind: req.Kind, IssuedAt: now.UTC(), ExpiresAt: start.Add(time.Duration(req.ExpiresHours) * time.Hour).UTC(),
+		Prompt: req.Prompt,
+		Kind:   req.Kind, IssuedAt: now.UTC(), ExpiresAt: start.Add(time.Duration(req.ExpiresHours) * time.Hour).UTC(),
 		TimeoutSeconds: req.TimeoutSeconds,
 		RescanAfter:    req.Kind == protocol.JobDeployPackage || req.Kind == protocol.JobDeployPatch,
 	}
@@ -793,7 +810,17 @@ func (s *Server) prepareAction(w http.ResponseWriter, r *http.Request, sess *sto
 		if req.Name == "" {
 			req.Name = fmt.Sprintf("Yama dağıtımı (%d güncelleme)", len(req.Patches))
 		}
+	case protocol.JobNotice:
+		if req.Name == "" {
+			req.Name = "Bilgilendirme"
+		}
 	case protocol.JobRestart:
+		if req.Prompt != nil {
+			if req.Name == "" {
+				req.Name = "Geri sayımlı yeniden başlatma"
+			}
+			break
+		}
 		platform := platforms[ids[0]].Platform
 		for _, p := range platforms {
 			if p.Platform != platform {
@@ -892,7 +919,11 @@ func (s *Server) submitActions(ctx context.Context, drafts []actionDraft, bundle
 		first := make([]string, 0, len(d.MachineIDs))
 		for _, id := range d.MachineIDs {
 			job.MachineID = id
-			sj, err := protocol.SignJob(s.signKey, job)
+			wire := job
+			if job.Prompt != nil {
+				wire.Kind = protocol.JobInteractive
+			}
+			sj, err := protocol.SignJob(s.signKey, wire)
 			if err != nil {
 				return nil, err
 			}
@@ -909,7 +940,7 @@ func (s *Server) submitActions(ctx context.Context, drafts []actionDraft, bundle
 				"kind": job.Kind, "name": d.Name, "package_id": d.PackageID, "shell": job.Shell, "command": job.Command,
 				"machine_ids": d.MachineIDs, "timeout_seconds": job.TimeoutSeconds, "bandwidth_kbps": d.BandwidthKbps, "status": d.Status,
 				"respect_windows": d.RespectWindows, "rollout": d.Rollout, "retry_count": d.RetryCount,
-				"retry_delay_minutes": d.RetryDelayMinutes, "not_before": d.NotBefore,
+				"retry_delay_minutes": d.RetryDelayMinutes, "not_before": d.NotBefore, "prompt": job.Prompt,
 			},
 		}
 		for k, v := range d.Audit {
@@ -920,7 +951,8 @@ func (s *Server) submitActions(ctx context.Context, drafts []actionDraft, bundle
 			return nil, errAuditUnavailable
 		}
 		item := store.NewAction{
-			ID: actionID, Name: d.Name, Kind: job.Kind, PackageID: d.PackageID, Shell: job.Shell, Command: job.Command,
+			Prompt: job.Prompt,
+			ID:     actionID, Name: d.Name, Kind: job.Kind, PackageID: d.PackageID, Shell: job.Shell, Command: job.Command,
 			TimeoutSeconds: job.TimeoutSeconds, BandwidthKbps: d.BandwidthKbps, Status: d.Status, CreatedBy: d.Actor.ID,
 			CreatedByName: d.Actor.Name, CreatedAt: now, ExpiresAt: job.ExpiresAt, Targets: targets,
 			RespectWindows: d.RespectWindows, Rollout: d.Rollout, Patches: job.Patches, NotBefore: d.NotBefore,

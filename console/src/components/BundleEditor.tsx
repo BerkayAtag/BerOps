@@ -5,7 +5,10 @@ import { useApi } from "../api/useApi";
 import type { Package } from "../api/client";
 import { BerAI } from "./BerAI";
 
-type Step = { continue_on_error?: boolean } & (
+import { safePrompt, type Prompt } from "./prompt";
+import { PackagePrompt, PromptFields } from "./PromptFields";
+type Step = { continue_on_error?: boolean; prompt?: Prompt } & (
+  | { kind: "restart" | "notice"; prompt: Prompt }
   | { kind: "deploy_package"; package_id: string }
   | { kind: "deploy_patch"; patches: string[] }
   | { kind: "run_command"; shell: "cmd" | "powershell"; command: string }
@@ -74,7 +77,15 @@ export function BundleEditor({
       )
         throw Error();
       const steps = obj.steps.map((s: Step): Step => {
-        const policy = { continue_on_error: s.continue_on_error === true };
+        const policy = {
+          continue_on_error: s.continue_on_error === true,
+          prompt: s.prompt === undefined ? undefined : safePrompt(s.kind, s.prompt),
+        };
+        if (
+          policy.prompt &&
+          ((s.kind === "notice" && can("machines.manage")) || (s.kind === "restart" && patch))
+        )
+          return { ...policy, kind: s.kind, prompt: policy.prompt };
         if (pkg && s.kind === "deploy_package" && packages.some((p) => p.id === s.package_id))
           return { ...policy, kind: s.kind, package_id: s.package_id };
         if (
@@ -114,6 +125,39 @@ export function BundleEditor({
         />
       </label>
       <div className="report-actions">
+        {can("machines.manage") && (
+          <button
+            className="btn btn-ghost"
+            type="button"
+            disabled={rows.length >= 20}
+            onClick={() => append([{ kind: "notice", prompt: { operation: "notice", message: "" } }])}
+          >
+            + {t("actions.kind.notice")}
+          </button>
+        )}
+        {patch && (
+          <button
+            className="btn btn-ghost"
+            type="button"
+            disabled={rows.length >= 20}
+            onClick={() =>
+              append([
+                {
+                  kind: "restart",
+                  prompt: {
+                    operation: "restart",
+                    seconds: 300,
+                    deferrals: 1,
+                    defer_minutes: 15,
+                    message: "",
+                  },
+                },
+              ])
+            }
+          >
+            + {t("actions.kind.restart")}
+          </button>
+        )}
         {pkg && (
           <button
             className="btn btn-ghost"
@@ -223,6 +267,8 @@ export function BundleEditor({
                   </option>
                 ))}
               </select>
+            ) : s.kind !== "run_command" ? (
+              <PromptFields value={s.prompt} edit={(prompt) => edit({ ...s, prompt })} />
             ) : (
               <>
                 <label>
@@ -244,6 +290,9 @@ export function BundleEditor({
                   />
                 )}
               </>
+            )}
+            {s.kind === "deploy_package" && (
+              <PackagePrompt value={s.prompt} edit={(prompt) => edit({ ...s, prompt })} />
             )}
             <label className="check">
               <input
@@ -270,7 +319,9 @@ export function BundleEditor({
                 ? !s.package_id
                 : s.kind === "deploy_patch"
                   ? !s.patches[0]
-                  : !s.command.trim(),
+                  : s.kind === "run_command"
+                    ? !s.command.trim()
+                    : !s.prompt.message.trim(),
             )
           }
           onClick={save}

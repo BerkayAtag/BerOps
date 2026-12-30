@@ -17,6 +17,7 @@ function kindPermission(kind: Action["kind"]): string {
     case "deploy_patch":
     case "restart":
       return "actions.deploy_patch";
+    case "notice":
     case "collect_logs":
       return "machines.manage";
     case "update_agent":
@@ -103,7 +104,7 @@ export function ActionDetailPage() {
         </div>
         <div className="report-actions">
           {can(kindPerm) &&
-            ["deploy_package", "deploy_patch", "run_command"].includes(a.kind) &&
+            (a.prompt || ["deploy_package", "deploy_patch", "run_command"].includes(a.kind)) &&
             (a.kind !== "run_command" || a.shell === "cmd" || a.shell === "powershell") && (
               <Link className="btn btn-ghost" to={`/aksiyonlar/yeni?baseline=${a.id}`}>
                 {t("bundle.resubmit")}
@@ -194,6 +195,11 @@ export function ActionDetailPage() {
               <dt>{t("actions.patches")}</dt>
               <dd className="mono small">{a.patches.join(", ")}</dd>
             </div>
+          )}
+          {a.prompt && (
+            <p>
+              {t("prompt.title")}: {a.prompt.message} {a.prompt.force && <strong>{t("prompt.force")}</strong>}
+            </p>
           )}
           {(a.kind === "deploy_package" || a.kind === "update_agent") && (
             <div className="field-row">

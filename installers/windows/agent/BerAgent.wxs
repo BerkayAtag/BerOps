@@ -57,6 +57,9 @@
     </StandardDirectory>
 
     <ComponentGroup Id="AgentComponents" Directory="INSTALLFOLDER">
+      <Component Id="UserPrompt" Bitness="always64">
+        <File Id="PromptExe" Name="BerOps-Prompt.exe" Source="$(PromptExe)" KeyPath="yes" />
+      </Component>
       <Component Id="AgentService" Bitness="always64">
         <File Id="BerAgentExe" Name="berops-agent.exe" Source="$(AgentExe)" KeyPath="yes" />
         <ServiceInstall Id="BerAgentService"

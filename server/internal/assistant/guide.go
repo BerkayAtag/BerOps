@@ -26,6 +26,15 @@ func replyFormat(r Request) map[string]any {
 	text := map[string]any{"type": "string", "minLength": 1}
 	fields := map[string]any{"text": text}
 	required := []string{"text"}
+	if r.Mode == "help" && guide(r.Message) != "" {
+		ids := []string{"none"}
+		for _, line := range strings.Split(guide(r.Message), "\n") {
+			id, _, _ := strings.Cut(line, ": ")
+			ids = append(ids, id)
+		}
+		fields["source"] = map[string]any{"type": "string", "enum": ids}
+		required = append(required, "source")
+	}
 	if r.Mode == "draft" {
 		required = append(required, "draft")
 		fields["draft"] = map[string]any{"type": "object", "additionalProperties": false, "required": []string{"shell", "code"}, "properties": map[string]any{"shell": map[string]any{"type": "string", "enum": []string{r.Shell}}, "code": text}}
@@ -38,6 +47,7 @@ func guide(question string) string {
 	q := strings.ToLower(question)
 	var facts []string
 	for _, entry := range []struct{ keys, text string }{
+		{"bildirim|pop-up|geri sayım|ertele|restart|yeniden başlat", "Aksiyonlar > Yeni aksiyon > Toplu paket: tek Bilgilendirme notu adımıyla işlem yapmadan mesaj gönder. Yeniden başlatma adımında 60–3600 saniye, 0–5 erteleme ve zorlama seçilebilir. Zorlama veri kaybına yol açabilir. Paket kurulumunda 10–3600 saniye ve Şimdi başlat seçeneği var. Etkin Windows konsol oturumu ve bildirim destekli ajan gerekir."},
 		{"paket|adım|hedef|bundle|baseline", "Aksiyonlar > Yeni aksiyon > Toplu paket: uygulama, yama ve CMD/PowerShell adımlarını birleştir. En fazla 20 adım ve 20000 hedef × adım. Yukarı/aşağı düğmeleri sırayı değiştirir. Hata durumunda devam seçeneğini ilgili adımda işaretle; aksi halde o makinede sıra durur."},
 		{"şablon|aktar|paket|template", "Toplu paket düzenleyicisinde adı ve adımları JSON olarak dışa aktar, yeniden kullanmak için içe aktar. Tek komutu tek adımlı toplu paket yap. Hedefler kaydedilmez. Komut metni dosyaya girer, sır ekleme."},
 		{"tekrar|baseline|yeniden gönder|resubmit", "Aksiyonlar > iş ayrıntısı > Yeniden gönder: tekil iş veya tüm paket adımları kopyalanır. Hedefler, takvim ve onay taşınmaz. Hedef seç, içeriği denetle ve yeni gönderimi onayla."},
@@ -47,7 +57,11 @@ func guide(question string) string {
 	} {
 		for _, key := range strings.Split(entry.keys, "|") {
 			if strings.Contains(q, key) {
-				facts = append(facts, entry.text)
+				id := strings.Split(entry.keys, "|")[0]
+				if id == "tekrar" {
+					id = "resubmit"
+				}
+				facts = append(facts, id+": "+entry.text)
 				break
 			}
 		}

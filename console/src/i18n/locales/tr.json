@@ -1,4 +1,14 @@
 {
+  "prompt": {
+    "title": "Windows bildirimi",
+    "message": "Kullanıcıya gösterilecek not",
+    "seconds": "Geri sayım (saniye)",
+    "limit": "Erteleme hakkı (0–5)",
+    "minutes": "Her erteleme (dakika)",
+    "force": "Süre dolduğunda yeniden başlatmayı zorla. Kaydedilmemiş veriler kaybolabilir.",
+    "install": "Kurulum öncesi geri sayım ve Şimdi başlat düğmesi göster",
+    "hint": "Etkin Windows konsol oturumu gerekir. Otomatik tekrar kapalıdır. Şablondan yüklemede zorlama yeniden seçilmelidir."
+  },
   "bundle": {
     "resubmit": "Yeniden gönder",
     "freshTargets": "Adımlar kopyalandı. Hedefleri ve gönderim ayarlarını yeniden seçin. Önceki onay geçerli değildir.",
@@ -602,6 +612,7 @@
     "empty": "Henüz aksiyon yok.",
     "kind": {
       "bundle": "Toplu paket",
+      "notice": "Bilgilendirme notu",
       "deploy_package": "Paket dağıtımı",
       "run_command": "Komut çalıştırma",
       "deploy_patch": "Yama dağıtımı",

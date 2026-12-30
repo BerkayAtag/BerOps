@@ -20,6 +20,8 @@ import { MachinePicker, type Target } from "../components/MachinePicker";
 import { ROLLOUT_PRESETS, type RolloutPreset } from "../rollout";
 
 import { BundleEditor, type BundleRow } from "../components/BundleEditor";
+import { PackagePrompt } from "../components/PromptFields";
+import type { Prompt } from "../components/prompt";
 type Kind = "deploy_package" | "run_command" | "update_agent" | "bundle";
 
 const KINDS: Kind[] = ["deploy_package", "run_command", "update_agent", "bundle"];
@@ -49,7 +51,7 @@ function ActionForm({ baseline }: { baseline?: Baseline }) {
   const canUpdate = can("agents.manage");
   const kindAllowed = (k: Kind) =>
     k === "bundle"
-      ? canPkg || canCmd || can("actions.deploy_patch")
+      ? canPkg || canCmd || can("actions.deploy_patch") || can("machines.manage")
       : k === "deploy_package"
         ? canPkg
         : k === "run_command"
@@ -65,8 +67,15 @@ function ActionForm({ baseline }: { baseline?: Baseline }) {
   // Ajan güncellemesi de kütüphanedeki bir paketi (ajanın MSI/PKG'si) kullanır.
   const usesPackage = kind !== "run_command" && kind !== "bundle";
   const [rows, setRows] = useState<BundleRow[]>(
-    () => baseline?.steps.map((step) => ({ id: crypto.randomUUID(), step })) ?? [],
+    () =>
+      baseline?.steps.map((step) => ({
+        id: crypto.randomUUID(),
+        step: step.prompt?.force ? { ...step, prompt: { ...step.prompt, force: false } } : step,
+      })) ?? [],
   );
+  const [prompt, setPrompt] = useState<Prompt>();
+  const interactive =
+    kind === "bundle" ? rows.some((r) => !!r.step.prompt) : kind === "deploy_package" && !!prompt;
   const [bundleId] = useState(() => crypto.randomUUID());
   const [bundleName, setBundleName] = useState(baseline?.name.slice(0, 120) ?? "");
   const [packageId, setPackageId] = useState(params.get("package") ?? "");
@@ -171,7 +180,9 @@ function ActionForm({ baseline }: { baseline?: Baseline }) {
         ? !packageOptions.some((p) => p.id === step.package_id)
         : step.kind === "run_command"
           ? !step.command.trim()
-          : !step.patches.length || step.patches.some((id) => !id),
+          : step.kind === "deploy_patch"
+            ? !step.patches.length || step.patches.some((id) => !id)
+            : !step.prompt.message.trim(),
     );
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -193,6 +204,8 @@ function ActionForm({ baseline }: { baseline?: Baseline }) {
       )
         return;
     }
+    if (kind === "bundle" && rows.some((r) => r.step.prompt?.force) && !window.confirm(t("prompt.force")))
+      return;
     setBusy(true);
     setError(null);
     try {
@@ -204,7 +217,9 @@ function ActionForm({ baseline }: { baseline?: Baseline }) {
         all_machines: allMachines,
         timeout_seconds: timeout,
       };
-      if (retryCount > 0) Object.assign(body, { retry_count: retryCount, retry_delay_minutes: retryDelay });
+      if (kind === "deploy_package" && prompt) body.prompt = prompt;
+      if (!interactive && retryCount > 0)
+        Object.assign(body, { retry_count: retryCount, retry_delay_minutes: retryDelay });
       if (bandwidth > 0) body.bandwidth_kbps = bandwidth;
       if (expires > 0) body.expires_hours = expires;
       if (kind === "bundle")
@@ -333,6 +348,7 @@ function ActionForm({ baseline }: { baseline?: Baseline }) {
                       ))}
                   </div>
                 )}
+                {kind === "deploy_package" && <PackagePrompt value={prompt} edit={setPrompt} />}
               </>
             ) : (
               <>
@@ -513,7 +529,8 @@ function ActionForm({ baseline }: { baseline?: Baseline }) {
                   min={0}
                   max={5}
                   aria-label={t("actions.wizard.retryCount")}
-                  value={retryCount}
+                  disabled={interactive}
+                  value={interactive ? 0 : retryCount}
                   onChange={(e) => setRetryCount(Number(e.target.value))}
                 />
                 <input
@@ -522,7 +539,7 @@ function ActionForm({ baseline }: { baseline?: Baseline }) {
                   min={1}
                   max={1440}
                   aria-label={t("actions.wizard.retryDelay")}
-                  disabled={retryCount === 0}
+                  disabled={interactive || retryCount === 0}
                   value={retryDelay}
                   onChange={(e) => setRetryDelay(Number(e.target.value))}
                 />

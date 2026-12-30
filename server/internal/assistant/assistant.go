@@ -143,7 +143,7 @@ func (c *Client) generate(ctx context.Context, r Request) (Reply, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	system := helpPrompt + "\nTürkçe soruları açık ve doğru Türkçeyle, kısa adımlarla yanıtla. Canlı makine sayısı veya durumu uydurma. Yalnızca ilgili ürün bilgilerini kullan:\n" + guide(r.Message)
+	system := helpPrompt + "\nTürkçe soruları Türkçeyle yanıtla. Kaynak verildiyse source alanında yalnız soruyu doğrudan yanıtlayan satırın ilk iki nokta öncesindeki kimliğini seç. Yetersiz bilgi varsa source=none. Canlı verilere erişimin yok.\n" + guide(r.Message)
 	if r.Mode == "draft" {
 		examples := "PowerShell 5.1: Get-Date, Get-Service -Name Spooler, Get-Process, Get-NetIPConfiguration, Get-HotFix, Get-CimInstance Win32_OperatingSystem."
 		if r.Shell == "cmd" {
@@ -153,7 +153,7 @@ func (c *Client) generate(ctx context.Context, r Request) (Reply, error) {
 	}
 	body, err := json.Marshal(map[string]any{
 		"model": model, "stream": false, "think": false, "format": replyFormat(r),
-		"options":  map[string]any{"num_ctx": 4096, "num_predict": 768, "temperature": 0.2},
+		"options":  map[string]any{"num_ctx": 4096, "num_predict": 768, "temperature": 0, "seed": 17},
 		"messages": []map[string]string{{"role": "system", "content": system}, {"role": "user", "content": r.Message}},
 	})
 	if err != nil {
@@ -192,7 +192,10 @@ func (c *Client) generate(ctx context.Context, r Request) (Reply, error) {
 
 // parse yalnız beklenen alanları kabul eder; model adı geçen yanıt bütünüyle reddedilir.
 func parse(content string, r Request) (Reply, error) {
-	var reply Reply
+	var reply struct {
+		Reply
+		Source string `json:"source"`
+	}
 	d := json.NewDecoder(strings.NewReader(content))
 	d.DisallowUnknownFields()
 	if d.Decode(&reply) != nil || d.Decode(&struct{}{}) != io.EOF || strings.TrimSpace(reply.Text) == "" {
@@ -211,5 +214,13 @@ func parse(content string, r Request) (Reply, error) {
 	if strings.Contains(strings.ToLower(visible), "qwen") {
 		return Reply{}, apperr.AssistantInvalid
 	}
-	return reply, nil
+	if r.Mode == "help" {
+		for _, line := range strings.Split(guide(r.Message), "\n") {
+			if id, note, ok := strings.Cut(line, ": "); ok && id == reply.Source {
+				return Reply{Text: note + "\n\nKaynak: Yerel rehber · " + id}, nil
+			}
+		}
+		return Reply{Text: "Bu bilgiyi yerel rehberden doğrulayamıyorum. İlgili ekranın adını ve yapmak istediğiniz işlemi belirtin."}, nil
+	}
+	return reply.Reply, nil
 }

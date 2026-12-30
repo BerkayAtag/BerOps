@@ -31,6 +31,7 @@ type NewTarget struct {
 
 // NewAction, oluşturulacak aksiyondur. ID, imzalı iş tanımında yer aldığı için önceden üretilir.
 type NewAction struct {
+	Prompt          *protocol.Prompt
 	BundleID        string
 	Position        int
 	ContinueOnError bool
@@ -75,30 +76,31 @@ type RolloutStage struct {
 
 // Action, aksiyon kaydı ve hedef durum sayaçlarıdır.
 type Action struct {
-	BundlePosition  int            `json:"bundle_position,omitempty"`
-	ContinueOnError bool           `json:"continue_on_error,omitempty"`
-	ID              string         `json:"id"`
-	Name            string         `json:"name"`
-	Kind            string         `json:"kind"`
-	PackageID       *string        `json:"package_id"`
-	PackageName     string         `json:"package_name"`
-	PackageVersion  string         `json:"package_version"`
-	Shell           string         `json:"shell"`
-	Command         string         `json:"command"`
-	TimeoutSeconds  int            `json:"timeout_seconds"`
-	BandwidthKbps   int            `json:"bandwidth_kbps"`
-	Status          string         `json:"status"`
-	TargetCount     int            `json:"target_count"`
-	CreatedBy       *string        `json:"created_by"`
-	CreatedByName   string         `json:"created_by_name"`
-	CreatedAt       time.Time      `json:"created_at"`
-	ExpiresAt       time.Time      `json:"expires_at"`
-	ApprovedAt      *time.Time     `json:"approved_at"`
-	CompletedAt     *time.Time     `json:"completed_at"`
-	Counts          map[string]int `json:"counts"`
-	RespectWindows  bool           `json:"respect_windows"`
-	Rollout         *Rollout       `json:"rollout"`
-	PausedReason    string         `json:"paused_reason"`
+	Prompt          *protocol.Prompt `json:"prompt,omitempty"`
+	BundlePosition  int              `json:"bundle_position,omitempty"`
+	ContinueOnError bool             `json:"continue_on_error,omitempty"`
+	ID              string           `json:"id"`
+	Name            string           `json:"name"`
+	Kind            string           `json:"kind"`
+	PackageID       *string          `json:"package_id"`
+	PackageName     string           `json:"package_name"`
+	PackageVersion  string           `json:"package_version"`
+	Shell           string           `json:"shell"`
+	Command         string           `json:"command"`
+	TimeoutSeconds  int              `json:"timeout_seconds"`
+	BandwidthKbps   int              `json:"bandwidth_kbps"`
+	Status          string           `json:"status"`
+	TargetCount     int              `json:"target_count"`
+	CreatedBy       *string          `json:"created_by"`
+	CreatedByName   string           `json:"created_by_name"`
+	CreatedAt       time.Time        `json:"created_at"`
+	ExpiresAt       time.Time        `json:"expires_at"`
+	ApprovedAt      *time.Time       `json:"approved_at"`
+	CompletedAt     *time.Time       `json:"completed_at"`
+	Counts          map[string]int   `json:"counts"`
+	RespectWindows  bool             `json:"respect_windows"`
+	Rollout         *Rollout         `json:"rollout"`
+	PausedReason    string           `json:"paused_reason"`
 	// ReleasedStages, açılmış aşama sayısıdır (kademeli dağıtımda).
 	ReleasedStages int `json:"released_stages"`
 	// Patches, yama dağıtımında kurulan güncellemelerdir.
@@ -122,12 +124,12 @@ func (s *Store) CreateActions(ctx context.Context, batch []NewAction) error {
 			if _, err := tx.Exec(ctx, `
 			INSERT INTO actions (id, name, kind, package_id, shell, command, timeout_seconds, bandwidth_kbps, status,
 				target_count, created_by, created_by_name, created_at, expires_at, respect_windows, rollout, patches, not_before,
-				retry_count, retry_delay_minutes, remediation_id,bundle_id,bundle_position,continue_on_error)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,$22,$23,$24)`,
+				retry_count, retry_delay_minutes, remediation_id,bundle_id,bundle_position,continue_on_error,prompt)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,$22,$23,$24,$25)`,
 				a.ID, a.Name, a.Kind, nullableUUID(a.PackageID), a.Shell, a.Command, a.TimeoutSeconds, a.BandwidthKbps,
 				a.Status, len(a.Targets), nullableUUID(a.CreatedBy), a.CreatedByName, a.CreatedAt, a.ExpiresAt,
 				a.RespectWindows, a.Rollout, nonNilStrings(a.Patches), a.NotBefore, a.RetryCount, max(a.RetryDelayMinutes, 1),
-				nullableUUID(a.RemediationID), nullableUUID(a.BundleID), a.Position, a.ContinueOnError); err != nil {
+				nullableUUID(a.RemediationID), nullableUUID(a.BundleID), a.Position, a.ContinueOnError, a.Prompt); err != nil {
 				if a.BundleID != "" && isUniqueViolation(err) {
 					return ErrConflict
 				}
@@ -155,7 +157,7 @@ const actionSelect = `
 	                 WHERE t.action_id = a.id GROUP BY status) c), '{}'),
 	       a.respect_windows, a.rollout, a.paused_reason,
 	       (SELECT count(DISTINCT stage) FROM action_targets t WHERE t.action_id = a.id AND t.released), a.patches,
-	       a.not_before, a.retry_count, a.retry_delay_minutes, a.bundle_position, a.continue_on_error
+	       a.not_before, a.retry_count, a.retry_delay_minutes, a.bundle_position, a.continue_on_error, a.prompt
 	FROM actions a LEFT JOIN packages p ON p.id = a.package_id`
 
 func scanAction(row interface{ Scan(...any) error }) (*Action, error) {
@@ -163,7 +165,7 @@ func scanAction(row interface{ Scan(...any) error }) (*Action, error) {
 	if err := row.Scan(&a.ID, &a.Name, &a.Kind, &a.PackageID, &a.PackageName, &a.PackageVersion, &a.Shell, &a.Command,
 		&a.TimeoutSeconds, &a.BandwidthKbps, &a.Status, &a.TargetCount, &a.CreatedBy, &a.CreatedByName, &a.CreatedAt,
 		&a.ExpiresAt, &a.ApprovedAt, &a.CompletedAt, &a.Counts, &a.RespectWindows, &a.Rollout, &a.PausedReason,
-		&a.ReleasedStages, &a.Patches, &a.NotBefore, &a.RetryCount, &a.RetryDelayMinutes, &a.BundlePosition, &a.ContinueOnError); err != nil {
+		&a.ReleasedStages, &a.Patches, &a.NotBefore, &a.RetryCount, &a.RetryDelayMinutes, &a.BundlePosition, &a.ContinueOnError, &a.Prompt); err != nil {
 		return nil, notFound(err)
 	}
 	return &a, nil
