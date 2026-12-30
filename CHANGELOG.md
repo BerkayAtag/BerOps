@@ -5,6 +5,12 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) esas alınara
 
 ## [Yayımlanmamış]
 
+## [1.5.0] — 2026-12-30
+
+- İyileştirmede hedef ve dağıtım seçenekleri; sıralı yazılım, yama ve komut adımları ile taşınabilir JSON şablonları.
+- BerAI yerel yardım paneli ve kullanıcı denetimli CMD/PowerShell taslakları.
+- EN: Targeted remediation, ordered software, patch and command bundles, reusable JSON templates and local BerAI assistance.
+
 ## [1.4.1] — 2026-12-29
 
 ### Düzeltildi

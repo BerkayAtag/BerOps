@@ -1,4 +1,16 @@
 {
+  "bundle": {
+    "name": "Bundle name",
+    "up": "Move up",
+    "down": "Move down",
+    "continue": "Continue if this step fails",
+    "hint": "Up to 20 steps. Save one command or the entire sequence as a template. Commands are plain text; do not include secrets. Review imported commands before sending.",
+    "save": "Download template",
+    "load": "Select template",
+    "append": "Append steps",
+    "error": "Invalid template or unavailable content.",
+    "confirm": "{{name}} · {{steps}} steps\nTarget: {{scope}}\nSend now?"
+  },
   "ai": {
     "help": "Ask about the console. Only your question goes to the local model. Do not include secrets.",
     "review": "Request a {{shell}} draft. Review it before inserting. BerAI never executes commands.",
@@ -585,6 +597,7 @@
     "new": "New action",
     "empty": "No actions yet.",
     "kind": {
+      "bundle": "Bundle",
       "deploy_package": "Package deployment",
       "run_command": "Run command",
       "deploy_patch": "Patch deployment",

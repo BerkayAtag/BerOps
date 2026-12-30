@@ -31,23 +31,26 @@ type NewTarget struct {
 
 // NewAction, oluşturulacak aksiyondur. ID, imzalı iş tanımında yer aldığı için önceden üretilir.
 type NewAction struct {
-	ID             string
-	Name           string
-	Kind           string
-	PackageID      string
-	Shell          string
-	Command        string
-	TimeoutSeconds int
-	BandwidthKbps  int
-	Status         string
-	CreatedBy      string
-	CreatedByName  string
-	CreatedAt      time.Time
-	ExpiresAt      time.Time
-	Targets        []NewTarget
-	RespectWindows bool
-	Rollout        *Rollout
-	Patches        []string
+	BundleID        string
+	Position        int
+	ContinueOnError bool
+	ID              string
+	Name            string
+	Kind            string
+	PackageID       string
+	Shell           string
+	Command         string
+	TimeoutSeconds  int
+	BandwidthKbps   int
+	Status          string
+	CreatedBy       string
+	CreatedByName   string
+	CreatedAt       time.Time
+	ExpiresAt       time.Time
+	Targets         []NewTarget
+	RespectWindows  bool
+	Rollout         *Rollout
+	Patches         []string
 	// NotBefore doluysa işler bu zamandan önce ajana verilmez.
 	NotBefore *time.Time
 	// RetryCount ve RetryDelayMinutes, başarısız hedefin otomatik yeniden denenmesidir.
@@ -107,25 +110,38 @@ type Action struct {
 
 // CreateAction, aksiyonu ve imzalı hedeflerini tek transaction içinde yazar.
 func (s *Store) CreateAction(ctx context.Context, a NewAction) error {
+	return s.CreateActions(ctx, []NewAction{a})
+}
+
+// CreateActions, doğrulanmış tüm adımları tek işlemde kaydeder.
+func (s *Store) CreateActions(ctx context.Context, batch []NewAction) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `
+		for _, a := range batch {
+			if _, err := tx.Exec(ctx, `
 			INSERT INTO actions (id, name, kind, package_id, shell, command, timeout_seconds, bandwidth_kbps, status,
 				target_count, created_by, created_by_name, created_at, expires_at, respect_windows, rollout, patches, not_before,
-				retry_count, retry_delay_minutes, remediation_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
-			a.ID, a.Name, a.Kind, nullableUUID(a.PackageID), a.Shell, a.Command, a.TimeoutSeconds, a.BandwidthKbps,
-			a.Status, len(a.Targets), nullableUUID(a.CreatedBy), a.CreatedByName, a.CreatedAt, a.ExpiresAt,
-			a.RespectWindows, a.Rollout, nonNilStrings(a.Patches), a.NotBefore, a.RetryCount, max(a.RetryDelayMinutes, 1),
-			nullableUUID(a.RemediationID)); err != nil {
-			return err
+				retry_count, retry_delay_minutes, remediation_id,bundle_id,bundle_position,continue_on_error)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,$22,$23,$24)`,
+				a.ID, a.Name, a.Kind, nullableUUID(a.PackageID), a.Shell, a.Command, a.TimeoutSeconds, a.BandwidthKbps,
+				a.Status, len(a.Targets), nullableUUID(a.CreatedBy), a.CreatedByName, a.CreatedAt, a.ExpiresAt,
+				a.RespectWindows, a.Rollout, nonNilStrings(a.Patches), a.NotBefore, a.RetryCount, max(a.RetryDelayMinutes, 1),
+				nullableUUID(a.RemediationID), nullableUUID(a.BundleID), a.Position, a.ContinueOnError); err != nil {
+				if a.BundleID != "" && isUniqueViolation(err) {
+					return ErrConflict
+				}
+				return err
+			}
+			rows := make([][]any, len(a.Targets))
+			for i, t := range a.Targets {
+				rows[i] = []any{a.ID, t.MachineID, protocol.TargetPending, t.Payload, t.Signature, a.CreatedAt, int16(t.Stage), t.Stage == 0}
+			}
+			_, err := tx.CopyFrom(ctx, pgx.Identifier{"action_targets"},
+				[]string{"action_id", "machine_id", "status", "payload", "signature", "updated_at", "stage", "released"}, pgx.CopyFromRows(rows))
+			if err != nil {
+				return err
+			}
 		}
-		rows := make([][]any, len(a.Targets))
-		for i, t := range a.Targets {
-			rows[i] = []any{a.ID, t.MachineID, protocol.TargetPending, t.Payload, t.Signature, a.CreatedAt, int16(t.Stage), t.Stage == 0}
-		}
-		_, err := tx.CopyFrom(ctx, pgx.Identifier{"action_targets"},
-			[]string{"action_id", "machine_id", "status", "payload", "signature", "updated_at", "stage", "released"}, pgx.CopyFromRows(rows))
-		return err
+		return nil
 	})
 }
 
@@ -292,9 +308,14 @@ func (s *Store) SetActionStatus(ctx context.Context, id, to string, from []strin
 // aşaması açılmış, hedef bekliyor veya indiriliyor (indirme kesildiyse kaldığı yerden sürer).
 // Çalışan işler yeniden verilmez; ajan yeniden başlarsa yarıda kalan işi kendisi "başarısız"
 // bildirir. Bakım penceresi denetimi çağıran tarafta yapılır.
+const bundleReady = `(a.bundle_id IS NULL OR NOT EXISTS (
+	SELECT 1 FROM actions prev LEFT JOIN action_targets pt ON pt.action_id=prev.id AND pt.machine_id=t.machine_id
+	WHERE prev.bundle_id=a.bundle_id AND prev.bundle_position<a.bundle_position
+	AND (pt.status IS NULL OR NOT (pt.status='succeeded' OR (pt.status='failed' AND prev.continue_on_error)))))`
+
 const openJobsCond = `t.machine_id = $1 AND t.status IN ('pending', 'downloading') AND t.released
 	AND a.status = 'active' AND a.expires_at > $2 AND (a.not_before IS NULL OR a.not_before <= $2)
-	AND (t.next_attempt_at IS NULL OR t.next_attempt_at <= $2)`
+	AND (t.next_attempt_at IS NULL OR t.next_attempt_at <= $2) AND ` + bundleReady
 
 // PendingJob, bekleyen iş ve pencere gereksinimidir.
 type PendingJob struct {
@@ -413,6 +434,12 @@ func (s *Store) SetTargetJob(ctx context.Context, actionID, machineID string, pa
 // ExpireActions, süresi dolan aksiyonların açık hedeflerini "süresi doldu" yapar ve
 // hedefleri biten aksiyonları tamamlar. Etkilenen hedef sayısını döner.
 func (s *Store) ExpireActions(ctx context.Context, now time.Time) (int64, error) {
+	if _, err := s.pool.Exec(ctx, `UPDATE action_targets t SET status='cancelled',finished_at=$1,updated_at=$1,error='Önceki paket adımı tamamlanamadı'
+	 FROM actions a JOIN actions prev ON prev.bundle_id=a.bundle_id AND prev.bundle_position<a.bundle_position
+	 JOIN action_targets pt ON pt.action_id=prev.id WHERE t.action_id=a.id AND t.machine_id=pt.machine_id AND t.status='pending'
+	 AND (pt.status IN ('cancelled','expired') OR (pt.status='failed' AND NOT prev.continue_on_error))`, now); err != nil {
+		return 0, err
+	}
 	tag, err := s.pool.Exec(ctx, `
 		UPDATE action_targets t SET status = 'expired', finished_at = $1, updated_at = $1
 		FROM actions a WHERE a.id = t.action_id AND a.expires_at <= $1 AND t.status IN ('pending', 'downloading')`, now)
@@ -449,7 +476,7 @@ func (s *Store) GrantDownload(ctx context.Context, actionID, machineID, packageI
 		SELECT a.bandwidth_kbps, p.file_sha256, p.file_name
 		FROM action_targets t JOIN actions a ON a.id = t.action_id JOIN packages p ON p.id = a.package_id
 		WHERE t.action_id = $1 AND t.machine_id = $2 AND a.package_id = $3 AND a.status = 'active' AND a.expires_at > $4
-		  AND t.status IN ('pending', 'downloading', 'running')`, actionID, machineID, packageID, now).
+		  AND t.status IN ('pending', 'downloading', 'running') AND `+bundleReady, actionID, machineID, packageID, now).
 		Scan(&g.BandwidthKbps, &g.SHA256, &g.FileName)
 	if err != nil {
 		return nil, notFound(err)
