@@ -67,6 +67,10 @@ msiexec /i BerOps-Server-x64.msi /qn ^
 
 **Yükseltme:** Yeni MSI'ı çalıştırmanız yeterlidir. Yapılandırma ve kullanıcılar korunur, migration'lar uygulanır.
 
+**Güncelleme sırası:** Önce sunucuyu, sonra ajanları güncelleyin. Sunucu tanımadığı alanları reddettiği için 1.9.0 ajanı 1.8.0 ve öncesi sunucuyla çalışmaz; eski ajanlar yeni sunucuyla çalışır.
+
+**Upgrade order:** Upgrade the server first, then the agents. A 1.9.0 agent does not work with a 1.8.0 or older server; older agents work with the new server.
+
 **Kaldırma:** Programlar ve Özellikler'den kaldırılır. `C:\ProgramData\BerOps\Server` klasörü (iç CA dahil) bilerek korunur. Yeniden kurulumda ajanlar aynı CA ile çalışmaya devam eder. Tamamen silmek için klasörü elle kaldırın.
 
 ## Docker Compose (Linux)

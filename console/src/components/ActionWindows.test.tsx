@@ -15,11 +15,17 @@ vi.setConfig({ testTimeout: 30_000 });
 const posts: Record<string, unknown>[] = [];
 const deploys: string[] = [];
 let settingsPending = false;
+let mac = false;
+let holdPost: ((r: Response) => void) | null = null;
+let holdPosts = false;
+let holdAgent: ((r: Response) => void) | null = null;
 
 beforeEach(async () => {
   posts.length = 0;
   deploys.length = 0;
   settingsPending = false;
+  mac = holdPosts = false;
+  holdPost = holdAgent = null;
   mockMatchMedia(false);
   await i18n.changeLanguage("tr");
   vi.stubGlobal("fetch", (input: string, init?: RequestInit) => {
@@ -34,14 +40,27 @@ beforeEach(async () => {
           "actions.run_command",
           "machines.read",
           "machines.manage",
+          "agents.manage",
         ],
         csrf_token: "c",
       });
     if (url.endsWith("/auth/logout")) return json({});
     if (url === "/api/v1/actions" && init?.method === "POST") {
       posts.push(JSON.parse(String(init.body)));
+      if (holdPosts) return new Promise<Response>((r) => (holdPost = r));
       return Promise.resolve(new Response(null, { status: 400 }));
     }
+    if (url === "/api/v1/agent-installers/library") return new Promise<Response>((r) => (holdAgent = r));
+    if (url.startsWith("/api/v1/machines") && mac)
+      return json({
+        items: [
+          { id: "m1", hostname: "pc-1", os_platform: "windows" },
+          { id: "m2", hostname: "mac-1", os_platform: "darwin" },
+        ],
+        total: 2,
+        page: 1,
+        page_size: 500,
+      });
     if (url === "/api/v1/catalog/deploy") {
       deploys.push(url);
       return new Promise<Response>(() => {});
@@ -271,4 +290,57 @@ it("katalog dağıtımında aynı anda iki tık tek POST üretir", async () => {
     send.click();
   });
   expect(deploys).toHaveLength(1);
+});
+
+it("karışık platformda komut gönderilemez ve kabuk özette görünür", async () => {
+  mac = true;
+  const user = open("/aksiyonlar/yeni?kind=run_command&machines=m2");
+  await screen.findByRole("dialog");
+  await user.type(within(dialog()).getByRole("textbox", { name: /^Komut/ }), "ls");
+  const send = () => within(dialog()).getByRole("button", { name: "Gönder" });
+  await vi.waitFor(() => expect(send()).toBeEnabled());
+  await user.click(tab(/^Özet/));
+  expect(within(dialog()).getByRole("tabpanel")).toHaveTextContent("zsh");
+  await user.click(tab(/^Hedef/));
+  await user.click(await within(dialog()).findByRole("checkbox", { name: "pc-1 seç" }));
+  expect(send()).toBeDisabled();
+});
+
+it("toplu pakette adım platformu hedefle uyuşmazsa hazır sayılmaz", async () => {
+  mac = true;
+  const user = open("/aksiyonlar/yeni?kind=bundle&machines=m2");
+  await user.type(await screen.findByLabelText("Toplu paket adı"), "Yama");
+  await user.click(within(dialog()).getByRole("button", { name: /paket/i }));
+  await user.selectOptions(within(dialog()).getByRole("combobox", { name: /paket/i }), "pkg");
+  expect(within(dialog()).getByRole("button", { name: "Gönder" })).toBeDisabled();
+  expect(within(dialog()).getByRole("button", { name: /paket platformu/ })).toBeInTheDocument();
+});
+
+it("gönderim sürerken kapatılamaz; küçültülmüşse yönlendirme yapılmaz", async () => {
+  holdPosts = true;
+  const user = open("/aksiyonlar/yeni?kind=deploy_package&package=pkg&groups=g1");
+  await screen.findByRole("dialog");
+  await within(dialog()).findByRole("option", { name: /Deneme/, selected: true });
+  await user.click(within(dialog()).getByRole("button", { name: "Gönder" }));
+  expect(within(dialog()).getByRole("button", { name: "Kapat" })).toBeDisabled();
+  await user.click(within(dialog()).getByRole("button", { name: "Küçült" }));
+  expect(screen.getByRole("button", { name: /^Kapat:/ })).toBeDisabled();
+  await act(async () => holdPost!(Response.json({ id: "a1" })));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /^Geri getir/ }));
+  expect(within(dialog()).getByRole("link", { name: "Aksiyonu aç" })).toHaveAttribute(
+    "href",
+    "/aksiyonlar/a1",
+  );
+});
+
+it("geç gelen hazır ajan paketi sonradan yapılan seçimi ezmez", async () => {
+  const user = open("/aksiyonlar/yeni?kind=update_agent");
+  await screen.findByRole("dialog");
+  const select = () => within(dialog()).getByRole("combobox", { name: /Paket/ });
+  await within(dialog()).findByRole("option", { name: /Deneme/ });
+  await user.click(within(dialog()).getAllByRole("button", { name: /Windows/ })[0]!);
+  await user.click(within(dialog()).getByRole("radio", { name: "Paket dağıtımı" }));
+  await act(async () => holdAgent!(Response.json({ id: "pkg" })));
+  expect(select()).toHaveValue("");
 });

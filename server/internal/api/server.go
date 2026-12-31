@@ -161,6 +161,7 @@ func (s *Server) ConsoleHandler() http.Handler {
 	mux.Handle("DELETE /api/v1/registration-keys/{id}", s.authed(auth.PermRegKeysManage, s.handleRevokeRegKey))
 
 	mux.Handle("GET /api/v1/machines", s.authed(auth.PermMachinesRead, s.handleListMachines))
+	mux.Handle("GET /api/v1/machines/facets", s.authed(auth.PermMachinesRead, s.handleMachineFacets))
 	mux.Handle("GET /api/v1/machines/summary", s.authed(auth.PermMachinesRead, s.handleFleetSummary))
 	mux.Handle("POST /api/v1/machines/scan", s.authed(auth.PermMachinesManage, s.handleRequestScan))
 	mux.Handle("GET /api/v1/machines/{id}", s.authed(auth.PermMachinesRead, s.handleGetMachine))

@@ -32,11 +32,25 @@ type Collector struct {
 	osAt     time.Time
 	readOS   func() OSInfo
 	platform string
+
+	// Okuyucular nil olabilir (testler); ilgili alanlar o zaman gönderilmez.
+	readUser func() *string
+	readHW   func() Hardware
+	readBoot func() *time.Time
+	hw       Hardware
+	hwAt     time.Time
 }
 
 // New, çalışılan platform için toplayıcı döner.
 func New() *Collector {
-	return &Collector{readOS: readOSInfo, platform: runtime.GOOS}
+	return &Collector{readOS: readOSInfo, platform: runtime.GOOS,
+		readUser: readLoggedInUser, readHW: readHardware, readBoot: readBootTime}
+}
+
+// safely, isteğe bağlı bir okuyucuyu çalıştırır; panik heartbeat'i bozmaz, sıfır değer döner.
+func safely[T any](read func() T) (v T) {
+	defer func() { _ = recover() }()
+	return read()
 }
 
 // Collect, güncel makine bilgisini döner.
@@ -47,14 +61,29 @@ func (c *Collector) Collect() protocol.HostInfo {
 		c.osAt = time.Now()
 	}
 	osi := c.os
+	// Donanım değişmez: bir kez okunur; okunamadıysa saatte bir yeniden denenir.
+	if c.readHW != nil && c.hw == (Hardware{}) && (c.hwAt.IsZero() || time.Since(c.hwAt) > osInfoTTL) {
+		c.hw = safely(c.readHW).clean()
+		c.hwAt = time.Now()
+	}
+	hw := c.hw
 	c.mu.Unlock()
+
+	var user *string
+	if c.readUser != nil {
+		user = safely(c.readUser)
+	}
+	var boot *time.Time
+	if c.readBoot != nil {
+		boot = safely(c.readBoot)
+	}
 
 	hostname, _ := os.Hostname()
 	caps := []string{protocol.CapabilityTerminal}
 	if c.platform == "windows" {
 		if exe, err := os.Executable(); err == nil {
 			if f, err := os.Stat(filepath.Join(filepath.Dir(exe), "BerOps-Prompt.exe")); err == nil && f.Mode().IsRegular() {
-				caps = append(caps, protocol.JobInteractive)
+				caps = append(caps, protocol.JobInteractive, protocol.CapabilityDeferInstall)
 			}
 		}
 	}
@@ -71,6 +100,11 @@ func (c *Collector) Collect() protocol.HostInfo {
 		IPAddresses:  IPAddresses(),
 		AgentVersion: version.Version,
 		Capabilities: caps,
+		LoggedInUser: user,
+		Manufacturer: hw.Manufacturer,
+		Model:        hw.Model,
+		SerialNumber: hw.SerialNumber,
+		LastBootAt:   boot,
 	}
 }
 

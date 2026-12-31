@@ -22,8 +22,8 @@ func draft(t *testing.T, shell, q string) Reply {
 }
 
 func TestCatalogIsValid(t *testing.T) {
-	if n := len(catalog.topics); n < 80 {
-		t.Fatalf("katalogda %d görev var, en az 80 olmalı", n)
+	if n := len(catalog.topics); n < 300 {
+		t.Fatalf("katalogda %d görev var, en az 300 olmalı", n)
 	}
 	readOnly := 0
 	seen := map[string]bool{}

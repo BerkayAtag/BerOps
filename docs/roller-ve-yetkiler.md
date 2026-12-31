@@ -1,6 +1,6 @@
 # Roller ve Yetkiler
 
-1.7.0 — `notice`: `machines.manage`; `restart`: `actions.deploy_patch`, `force=true` ayrıca `machines.manage`; kurulum bildirimi: `actions.deploy_package`. Her hedefte Windows ve `interactive` gerekir. / Each step requires its own permission and a Windows agent with interactive capability. Forced restart requires both permissions.
+1.7.0 — `notice`: `machines.manage`; `restart`: `actions.deploy_patch`, `force=true` ayrıca `machines.manage`; kurulum bildirimi: `actions.deploy_package`. Her hedefte Windows ve `interactive`, ertelemeli kurulumda ayrıca `defer_install` gerekir. / Each step requires its own permission and a Windows agent with interactive capability. Forced restart requires both permissions.
 
 `GET /api/v1/actions/{id}/baseline`: `machines.read`, kaynak işin makine kapsamı ve her adım için ilgili `actions.deploy_package`, `actions.deploy_patch` veya `actions.run_command` izni gerekir. Yeni gönderim bütün denetimlerden tekrar geçer.
 
@@ -49,13 +49,15 @@ BerOps'de her API uç noktası **sunucu tarafında** granüler bir izinle korunu
 
 Teknisyen ve Salt Okunur kullanıcılar bir veya daha fazla **OU** ile sınırlandırılabilir (ör. `OU=İzmir,OU=Şubeler,DC=corp,DC=example`). Kapsamlı kullanıcı için şunlar geçerlidir:
 
-- Yalnızca OU'su kapsamdaki bir OU'ya eşit olan veya onun altındaki makineleri görür. Makine listesi, detayı, filo özeti, güvenlik açıkları, risk özeti, paket "güncelleme gerekli" listesi, raporlar ve AD bilgisayarları buna göre süzülür.
+- Yalnızca OU'su kapsamdaki bir OU'ya eşit olan veya onun altındaki makineleri görür. Makine listesi, detayı, filtre seçenekleri (`/machines/facets`), filo özeti, güvenlik açıkları, risk özeti, paket "güncelleme gerekli" listesi, raporlar ve AD bilgisayarları buna göre süzülür.
 - Kapsam dışındaki makine "bulunamadı" (404) döner; varlığı belli olmaz.
 - Yalnızca kapsamındaki makinelere aksiyon gönderebilir ve tarama isteyebilir. Kapsam dışı bir hedef varsa istek tamamen reddedilir.
 - Aksiyon listesinde kendi oluşturduğu aksiyonları ve kapsamındaki makineleri hedefleyen aksiyonları görür; aksiyon detayında yalnızca kapsamındaki hedefler listelenir.
 - Uyumluluk eğilimi (filo geneli günlük özet) gösterilmez.
 
 Admin rolünde kapsam uygulanmaz. Makinenin OU'su, Windows ajanının bildirdiği AD ayırt edici adından alınır; etki alanında olmayan makinelerin OU'su boştur ve yalnızca kapsamsız kullanıcılar tarafından görülür.
+
+Makine listesindeki oturum açan kullanıcı adı ve seri numarası gibi alanlar `machines.read` yetkisi olan herkese (API anahtarları dahil), OU kapsamı içinde görünür.
 
 ## Kullanıcılar
 

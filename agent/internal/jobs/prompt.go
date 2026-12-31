@@ -22,16 +22,23 @@ func dismissedMandatory(p protocol.Prompt, code int) bool {
 // restartAndWait başarıyla dönmez: makine kapanınca ctx iptal olur. Hâlâ çalışıyorsa komut
 // iptal edilmiştir (shutdown /a); aynı uyarıyla yinelenir, o da sonuç vermezse hata döner.
 func restartAndWait(ctx context.Context, request func(context.Context, int) error, grace time.Duration) error {
+	busy := false
 	for i, delay := range []int{60, 60} {
 		// İkinci istek "kapanış sürüyor" diye reddedilebilir; yine de beklenir.
-		if err := request(ctx, delay); err != nil && i == 0 {
-			return err
+		if err := request(ctx, delay); err != nil {
+			if i == 0 {
+				return err
+			}
+			busy = shutdownBusy(err)
 		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-time.After(grace):
 		}
+	}
+	if busy {
+		return errRestartPending
 	}
 	return errors.New("yeniden başlatma gerçekleşmedi")
 }
@@ -56,7 +63,7 @@ func (r *Runner) prompt(ctx context.Context, job *protocol.Job) error {
 			return errors.New("bildirim ve ertelemeler için kalan süre yetersiz")
 		}
 		start := time.Now()
-		code, err := showPrompt(ctx, p)
+		code, err := r.show(ctx, p)
 		if err != nil {
 			// Erteleyip oturumu kapatmak zorunlu işlemi düşürmez.
 			if p.Deferrals == job.Prompt.Deferrals || !dismissedMandatory(p, 0) {

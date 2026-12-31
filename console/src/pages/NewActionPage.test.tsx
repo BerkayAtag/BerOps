@@ -199,5 +199,7 @@ it("bulunamayan ön seçili hedef için gönderimi engeller ve yeniden seçime i
   expect(screen.getByRole("button", { name: "Gönder" })).toBeDisabled();
   await userEvent.click(screen.getByRole("button", { name: "Hedefleri yeniden seç" }));
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  expect(screen.getByRole("searchbox", { name: "Makine ara ve ekle" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("searchbox", { name: "Ad, IP, kullanıcı, model veya seri no ara" }),
+  ).toBeInTheDocument();
 });

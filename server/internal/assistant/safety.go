@@ -75,13 +75,16 @@ var (
 	readOnlyCmd  = set(`new-object new-timespan out-string out-host out-null write-output write-host write-verbose write-warning write-error import-csv import-module import-clixml set-location push-location pop-location start-sleep set-variable set-strictmode`)
 	cmdletRe     = regexp.MustCompile(`(^|[^\w$.\\/-])([A-Za-z]+)-([A-Za-z][A-Za-z0-9]+)\b`)
 	quotedRe     = regexp.MustCompile(`'[^'\n]*'|"[^"\n]*"`)
-	methodRe     = regexp.MustCompile(`(?i)(\.|::)(Delete|Kill|Stop|Start|Create|Set\w*|Install\w*|Uninstall\w*|Download\w*|Upload\w*|DetectNow|Invoke\w*|Write\w*|Append\w*|Move\w*|Copy\w*|Save\w*|CreateDirectory|CreateText|CreateSubKey|Terminate|Shutdown|Reboot|Remove\w*|Clear\w*)\(`)
-	redirectRe   = regexp.MustCompile(`\d?>{1,2}\s*([^\s]+)`)
-	psSplit      = regexp.MustCompile(`[;|{}()\n]|&&?`)
-	cmdSplit     = regexp.MustCompile(`[&|()\r\n]+`)
-	assignRe     = regexp.MustCompile(`^(\$?[\w:.]+)\s*=\s*`)
-	wrappedPS    = regexp.MustCompile(`(?is)^\s*powershell(\.exe)?\s+(-\w+\s+)*-(command|c)\s+"([^"]*)"\s*$`)
-	psKeywords   = set(`if else elseif foreach for while switch exit return try catch finally function param begin process end in where select sort ft fl gci ls dir cat gc gps ps gsv echo measure pwd gm gcim gi gp sls select-string`)
+	// Yalnız bütünüyle yorum olan satır. Tırnak, $, > veya ters tırnak içeren satır atlanmaz: metin
+	// ya da blok yorum içinde olabilir ve çalışan kodu gizleyebilir.
+	commentLine = regexp.MustCompile(`(?m)^[ 	]*#[^\r\n"'$>\x60\x{2018}-\x{201f}]*\r?$`)
+	methodRe    = regexp.MustCompile(`(?i)(\.|::)(Delete|Kill|Stop|Start|Create|Set\w*|Install\w*|Uninstall\w*|Download\w*|Upload\w*|DetectNow|Invoke\w*|Write\w*|Append\w*|Move\w*|Copy\w*|Save\w*|CreateDirectory|CreateText|CreateSubKey|Terminate|Shutdown|Reboot|Remove\w*|Clear\w*)\(`)
+	redirectRe  = regexp.MustCompile(`\d?>{1,2}\s*([^\s]+)`)
+	psSplit     = regexp.MustCompile(`[;|{}()\n]|&&?`)
+	cmdSplit    = regexp.MustCompile(`[&|()\r\n]+`)
+	assignRe    = regexp.MustCompile(`^(\$?[\w:.]+)\s*=\s*`)
+	wrappedPS   = regexp.MustCompile(`(?is)^\s*powershell(\.exe)?\s+(-\w+\s+)*-(command|c)\s+"([^"]*)"\s*$`)
+	psKeywords  = set(`if else elseif foreach for while switch exit return try catch finally function param begin process end in where select sort ft fl gci ls dir cat gc gps ps gsv echo measure pwd gm gcim gi gp sls select-string`)
 	// Çağrı ve nokta işleci hedefi bilinmeyen bir program veya betik çalıştırır.
 	invokeRe = regexp.MustCompile(`(^|[;|{(=\n])\s*(&|\.\s)\s*\S|(^|[;|{(&\n])\s*\.{1,2}[\\/]`)
 )
@@ -113,6 +116,7 @@ func mutates(shell, code string) bool {
 		}
 		return false
 	}
+	code = commentLine.ReplaceAllString(code, "")
 	// Çift tırnak içindeki $( ) çalışır; bu yüzden böyle metin gizlenmez.
 	plain := quotedRe.ReplaceAllStringFunc(code, func(s string) string {
 		if s[0] == '"' && strings.Contains(s, "$(") {
@@ -127,6 +131,9 @@ func mutates(shell, code string) bool {
 		verb, full := strings.ToLower(m[2]), strings.ToLower(m[2]+"-"+m[3])
 		if full == "repair-windowsimage" && regexp.MustCompile(`(?i)-(Check|Scan)Health`).MatchString(plain) {
 			continue
+		}
+		if full == "test-computersecurechannel" && regexp.MustCompile(`(?i)\s-Rep`).MatchString(plain) {
+			return true
 		}
 		if !readOnlyVerb[verb] && !readOnlyCmd[full] {
 			return true
@@ -157,7 +164,7 @@ func exeMutates(f []string) bool {
 	has := func(re string) bool { return regexp.MustCompile(re).MatchString(args) }
 	switch name {
 	case "hostname", "ver", "vol", "whoami", "tasklist", "systeminfo", "netstat", "nslookup", "ping", "tracert", "pathping", "driverquery", "getmac", "find", "findstr", "more", "where", "tree", "fc", "gpresult", "quser", "qwinsta", "query", "tpmtool", "cd", "echo", "dir", "type", "sort", "rem", "cls", "chcp", "msinfo32", "nltest", "true", "false", "null":
-		return name == "nltest" && has(`/sc_(reset|change)`)
+		return name == "nltest" && has(`/sc_(reset|change)`) || name == "gpresult" && has(` /[hx] `)
 	case "exit", "timeout":
 		return false
 	case "date", "time":
@@ -191,7 +198,7 @@ func exeMutates(f []string) bool {
 	case "powercfg":
 		return !has(`^ [/-](l|list|q|query|a|availablesleepstates|getactivescheme|lastwake|requests|waketimers)`)
 	case "dism":
-		return !has(`/(get-\w+|checkhealth|scanhealth)`)
+		return !has(`/(get-\w+|checkhealth|scanhealth|analyzecomponentstore)`)
 	case "sfc":
 		return !has(`/verify`)
 	case "chkdsk":
@@ -216,6 +223,20 @@ func exeMutates(f []string) bool {
 		return !has(`slmgr.vbs /(xpr|dli|dlv)`)
 	case "bcdedit":
 		return len(f) > 1 && first != "/enum"
+	case "auditpol":
+		return first != "/get"
+	case "dsregcmd":
+		return first != "/status"
+	case "winmgmt":
+		return first != "/verifyrepository"
+	case "reagentc":
+		return first != "/info"
+	case "netdom":
+		return first != "query"
+	case "repadmin":
+		return first != "/replsummary" && first != "/showrepl"
+	case "defrag":
+		return !has(` /a `)
 	case "klist":
 		return has(`purge`)
 	}
@@ -274,6 +295,10 @@ var commonMistakes = []struct {
 }{
 	{regexp.MustCompile(`(?is)Get-HotFix.*\$_\.InstallDate`), "Get-HotFix tarihi InstalledOn özelliğindedir, InstallDate boştur"},
 	{regexp.MustCompile(`(?i)-Service\s+(-Name\s+)?['"]Print Spooler['"]`), "yazdırma hizmetinin adı Spooler'dır"},
+	{regexp.MustCompile(`(?i)['"]PrintSpooler['"]`), "yazdırma hizmetinin adı Spooler'dır"},
+	{regexp.MustCompile(`(?i)Users\\(\$\(whoami\)|\$env:USERNAME)`), "komut SYSTEM hesabıyla çalışır; whoami ve USERNAME oturum açan kullanıcının profilini vermez"},
+	{regexp.MustCompile(`(?i)Get-CimInstance[^|]*-Filter\s+['"][^|]*[~*]`), "WQL süzgecinde joker LIKE ve yüzde işaretiyle yazılır"},
+	{regexp.MustCompile(`(?i)Group-Object[^|]*\|\s*ForEach-Object[^|]*\$_\.Sum\b`), "Group-Object sonucunda Sum özelliği yok; toplam için Measure-Object -Sum gerekir"},
 	{regexp.MustCompile(`(?i)(Get|Stop)-Process\s+(-Name\s+)?['"]?[\w-]+\.exe`), "işlem adı .exe uzantısı olmadan yazılır"},
 	{regexp.MustCompile(`(?i)findstr[^|&]*"TCP\s+\d+`), "netstat çıktısında port \":3389 \" biçiminde aranır"},
 	{regexp.MustCompile(`(?i)robocopy\s+"[^"]*\\(hosts|[^"\\]+\.\w{2,4})"`), "robocopy kaynak olarak klasör ister; tek dosya için copy kullanın"},

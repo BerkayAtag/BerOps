@@ -65,6 +65,8 @@ Aynı kayıt anahtarını birçok makinede kullanabilirsiniz. Kullanım sınır�
 
 ## Güncelleme ve kaldırma
 
+> **Önce sunucu, sonra ajan.** Yeni ajan eski sunucuyla çalışmaz (1.9.0 ajanı için sunucu da 1.9.0 olmalıdır). / **Server first, then agents.** A 1.9.0 agent needs a 1.9.0 server.
+
 - **Konsoldan güncelleme (1.3 ve üstü ajanlar):** Sunucuyu yükselttikten sonra **Makineler** listesinde makineleri seçip **Ajanı güncelle** deyin; güncel paketi sunucu kütüphaneye kendisi ekler. Ajan MSI'ı kendisi kurar ve yeniden başlar; sonucu yeni sürüm bildirir. `agents.manage` izni gerekir. 1.3 öncesi ajanlar bir kez elle (veya GPO ile) yükseltilmelidir.
 - **Elle güncelleme:** Yeni MSI'ı aynı şekilde kurun. Kimlik ve yapılandırma korunur, ajan yeniden kayıt yapmaz.
 - **Kaldırma:** Programlar ve Özellikler'den ya da `msiexec /x BerOps-Agent-x64.msi /qn` ile. Servis, program dosyaları ve `C:\ProgramData\BerOps\Agent` (kimlik, günlükler) silinir; iz kalmaz. Makine konsolda çevrimdışı görünür ve oradan silinebilir.

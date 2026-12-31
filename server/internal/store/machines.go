@@ -31,6 +31,12 @@ type Machine struct {
 	LastSeenAt      *time.Time `json:"last_seen_at"`
 	AgentStartedAt  *time.Time `json:"agent_started_at"`
 	LastErrors      []string   `json:"last_errors"`
+	// LoggedInUser nil ise bilinmiyor, boşsa kimse oturum açmamış.
+	LoggedInUser *string    `json:"logged_in_user"`
+	Manufacturer string     `json:"manufacturer"`
+	Model        string     `json:"model"`
+	SerialNumber string     `json:"serial_number"`
+	LastBootAt   *time.Time `json:"last_boot_at"`
 }
 
 // NewMachine, kayıt sırasında oluşturulan makine kaydıdır.
@@ -47,7 +53,8 @@ type NewMachine struct {
 
 const machineColumns = `id, hostname, status, os_platform, os_name, os_version, os_build, arch,
 	ip_addresses, agent_version, ad_ou, cert_serial, cert_fingerprint, cert_expires_at,
-	enrolled_at, last_seen_at, agent_started_at, last_errors, prev_cert_serial`
+	enrolled_at, last_seen_at, agent_started_at, last_errors, prev_cert_serial,
+	logged_in_user, manufacturer, model, serial_number, last_boot_at`
 
 func scanMachine(row interface{ Scan(...any) error }) (*Machine, error) {
 	var m Machine
@@ -65,7 +72,8 @@ func machineDest(m *Machine) (dest []any, done func()) {
 	var prev *string
 	return []any{&m.ID, &m.Hostname, &m.Status, &m.OSPlatform, &m.OSName, &m.OSVersion, &m.OSBuild,
 			&m.Arch, &m.IPAddresses, &m.AgentVersion, &m.ADOU, &m.CertSerial, &m.CertFingerprint, &m.CertExpiresAt,
-			&m.EnrolledAt, &m.LastSeenAt, &m.AgentStartedAt, &m.LastErrors, &prev},
+			&m.EnrolledAt, &m.LastSeenAt, &m.AgentStartedAt, &m.LastErrors, &prev,
+			&m.LoggedInUser, &m.Manufacturer, &m.Model, &m.SerialNumber, &m.LastBootAt},
 		func() {
 			if prev != nil {
 				m.PrevCertSerial = *prev
@@ -86,12 +94,15 @@ func (s *Store) CreateMachine(ctx context.Context, n NewMachine) (*Machine, erro
 	return scanMachine(s.pool.QueryRow(ctx, `
 		INSERT INTO machines (id, hostname, status, os_platform, os_name, os_version, os_build, arch,
 			ip_addresses, agent_version, cert_serial, cert_fingerprint, cert_expires_at,
-			registration_key_id, enrolled_at, last_seen_at, agent_capabilities)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15, $16)
+			registration_key_id, enrolled_at, last_seen_at, agent_capabilities,
+			logged_in_user, manufacturer, model, serial_number, last_boot_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15, $16,
+			$17, $18, $19, $20, $21)
 		RETURNING `+machineColumns,
 		n.ID, h.Hostname, n.Status, h.OSPlatform, h.OSName, h.OSVersion, h.OSBuild, h.Arch,
 		nonNil(h.IPAddresses), h.AgentVersion, n.CertSerial, n.CertFingerprint, n.CertExpiresAt,
-		n.RegistrationKeyID, n.EnrolledAt, nonNil(h.Capabilities)))
+		n.RegistrationKeyID, n.EnrolledAt, nonNil(h.Capabilities),
+		h.LoggedInUser, h.Manufacturer, h.Model, h.SerialNumber, h.LastBootAt))
 }
 
 // GetMachine, makineyi ID ile döner.
@@ -110,11 +121,15 @@ func (s *Store) RecordHeartbeat(ctx context.Context, id string, req protocol.Hea
 		UPDATE machines SET
 			hostname = $2, os_name = $3, os_version = $4, os_build = $5, arch = $6,
 			ip_addresses = $7, agent_version = $8, agent_started_at = $9, last_errors = $10,
-			last_seen_at = $11, agent_capabilities = $12
+			last_seen_at = $11, agent_capabilities = $12, logged_in_user = $13,
+			-- Donanım ve açılış zamanı gelmediyse son bilinen değer korunur.
+			manufacturer = coalesce(nullif($14, ''), manufacturer), model = coalesce(nullif($15, ''), model),
+			serial_number = coalesce(nullif($16, ''), serial_number), last_boot_at = coalesce($17, last_boot_at)
 		WHERE id = $1
 		RETURNING `+machineColumns,
 		id, h.Hostname, h.OSName, h.OSVersion, h.OSBuild, h.Arch, nonNil(h.IPAddresses), h.AgentVersion,
-		started, nonNil(req.Errors), at, nonNil(h.Capabilities)))
+		started, nonNil(req.Errors), at, nonNil(h.Capabilities),
+		h.LoggedInUser, h.Manufacturer, h.Model, h.SerialNumber, h.LastBootAt))
 }
 
 // RenewMachineCert, makinenin sertifikasını yenisiyle değiştirir. Ajanın yenilemede sunduğu
@@ -188,6 +203,17 @@ type MachineFilter struct {
 	// Group doluysa yalnızca grubun üyeleri; Tag doluysa yalnızca bu etiketi taşıyan makineler.
 	Group *Group
 	Tag   string
+	// LoggedIn: true kullanıcısı olanlar, false kimsenin olmadığı bilinenler (bilinmeyenler ikisinde de yok).
+	LoggedIn *bool
+	User     string // kullanıcı adının bir parçası
+	// Manufacturer, Model, OS ve AgentVersion tam eşleşir (ilk üçü büyük/küçük harf duyarsız).
+	Manufacturer  string
+	Model         string
+	OS            string
+	AgentVersion  string
+	SeenWithin    time.Duration // son görülme bu süreden yeni
+	NotSeenFor    time.Duration // bu süredir görülmeyen (hiç görülmeyenler dahil)
+	RebootPending *bool
 }
 
 // MachineSortColumns, izin verilen sıralama alanlarıdır. Kullanıcı girdisi SQL'e
@@ -205,6 +231,11 @@ var MachineSortColumns = map[string]string{
 	"risk":             "coalesce(r.max_risk, -1)",
 	"vulns":            "coalesce(r.vuln_count, -1)",
 	"status":           "m.status",
+	"user":             "lower(nullif(m.logged_in_user, ''))",
+	"manufacturer":     "lower(nullif(m.manufacturer, ''))",
+	"model":            "lower(nullif(m.model, ''))",
+	"serial_number":    "lower(nullif(m.serial_number, ''))",
+	"last_boot_at":     "m.last_boot_at",
 }
 
 // ListMachinesFiltered, filtrelenmiş ve sayfalanmış makine listesi ile toplam kayıt sayısını döner.
@@ -227,7 +258,38 @@ func (s *Store) ListMachinesFiltered(ctx context.Context, f MachineFilter) ([]Ma
 	if q := strings.TrimSpace(f.Search); q != "" {
 		p := arg("%" + escapeLike(q) + "%")
 		where = append(where, "(m.hostname ILIKE "+p+" OR m.os_name ILIKE "+p+" OR m.os_build ILIKE "+p+
-			" OR m.ad_ou ILIKE "+p+" OR array_to_string(m.ip_addresses, ' ') ILIKE "+p+")")
+			" OR m.ad_ou ILIKE "+p+" OR array_to_string(m.ip_addresses, ' ') ILIKE "+p+
+			" OR m.logged_in_user ILIKE "+p+" OR m.manufacturer ILIKE "+p+" OR m.model ILIKE "+p+
+			" OR m.serial_number ILIKE "+p+")")
+	}
+	if f.LoggedIn != nil {
+		if *f.LoggedIn {
+			where = append(where, "m.logged_in_user <> ''")
+		} else {
+			where = append(where, "m.logged_in_user = ''")
+		}
+	}
+	if u := strings.TrimSpace(f.User); u != "" {
+		where = append(where, "m.logged_in_user ILIKE "+arg("%"+escapeLike(u)+"%"))
+	}
+	for _, c := range []struct{ col, val string }{
+		{"m.manufacturer", f.Manufacturer}, {"m.model", f.Model}, {"m.os_name", f.OS},
+	} {
+		if c.val != "" {
+			where = append(where, "lower("+c.col+") = lower("+arg(c.val)+"::text)")
+		}
+	}
+	if f.AgentVersion != "" {
+		where = append(where, "m.agent_version = "+arg(f.AgentVersion))
+	}
+	if f.SeenWithin > 0 {
+		where = append(where, "m.last_seen_at >= "+arg(f.Now.Add(-f.SeenWithin)))
+	}
+	if f.NotSeenFor > 0 {
+		where = append(where, "(m.last_seen_at IS NULL OR m.last_seen_at < "+arg(f.Now.Add(-f.NotSeenFor))+")")
+	}
+	if f.RebootPending != nil {
+		where = append(where, "coalesce(i.reboot_pending, false) = "+arg(*f.RebootPending))
 	}
 	if f.Platform != "" {
 		where = append(where, "m.os_platform = "+arg(f.Platform))

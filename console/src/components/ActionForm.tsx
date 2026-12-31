@@ -18,7 +18,8 @@ import type { WindowMeta } from "./windowContext";
 import { PlatformIcon } from "./Badges";
 import { BerAI } from "./BerAI";
 import { BundleEditor, type BundleRow } from "./BundleEditor";
-import { MachinePicker, type Target } from "./MachinePicker";
+import type { Target } from "./MachinePicker";
+import { MachineTargetList } from "./MachineTargetList";
 import { NumberField } from "./NumberField";
 import { promptProblem, restartStep, type Prompt } from "./prompt";
 import { PackagePrompt, PromptFields } from "./PromptFields";
@@ -28,6 +29,8 @@ type Tab = "content" | "target" | "schedule" | "notify" | "restart" | "summary";
 type Problem = { tab: Tab; text: string };
 
 const KINDS: Kind[] = ["deploy_package", "run_command", "update_agent", "bundle"];
+/** Özet ve listelerde adı tek tek yazılan en fazla hedef sayısı. */
+const SHOWN_TARGETS = 50;
 type Baseline = { name: string; steps: BundleRow["step"][] };
 /** Adresteki virgüllü kimlik listesi; yinelenenler tek sayılır. */
 const splitIds = (value: string | null) => [...new Set((value ?? "").split(",").filter(Boolean))];
@@ -101,6 +104,7 @@ function Draft({ query, visible, onMeta, onDone, baseline }: Props & { baseline?
   const [bandwidth, setBandwidth] = useState(0);
   const [expires, setExpires] = useState(0);
   const [targets, setTargets] = useState<Target[]>([]);
+  const [selecting, setSelecting] = useState(false);
   const [respectWindows, setRespectWindows] = useState(false);
   const [startAt, setStartAt] = useState("");
   const [groupIds, setGroupIds] = useState<string[]>(() => splitIds(params.get("groups")));
@@ -110,6 +114,8 @@ function Draft({ query, visible, onMeta, onDone, baseline }: Props & { baseline?
   const [groups] = useApi<GroupsResponse>("/api/v1/groups");
   const [rolloutPreset, setRolloutPreset] = useState<RolloutPreset>("none");
   const [busy, setBusy] = useState(false);
+  // Yalnızca aksiyon gönderimi; pencere bu sürede kapatılamaz.
+  const [submitting, setSubmitting] = useState(false);
   // busy yeniden çizimde güncellenir; çift tık/Enter'ı eşzamanlı kilit engeller.
   const sending = useRef(false);
   const [error, setError] = useState<string | null>(null);
@@ -157,7 +163,8 @@ function Draft({ query, visible, onMeta, onDone, baseline }: Props & { baseline?
     [packages, packageId],
   );
   const platforms = new Set(targets.map((m) => m.os_platform));
-  const mismatch = usesPackage && pkg && targets.some((m) => m.os_platform !== pkg.platform);
+  // Karışık platformda tek bir kabuk seçilemez; komut sessizce başka kabukla gitmesin.
+  const mixedShell = kind === "run_command" && platforms.size > 1;
   const shellOptions: Shell[] =
     platforms.size === 1 && platforms.has("darwin") ? ["zsh", "sh"] : ["powershell", "cmd"];
   const effectiveShell = shellOptions.includes(shell) ? shell : shellOptions[0]!;
@@ -170,8 +177,12 @@ function Draft({ query, visible, onMeta, onDone, baseline }: Props & { baseline?
         ? packages.data.items.filter((p) => p.installer === (p.platform === "windows" ? "msi" : "pkg"))
         : packages.data.items;
 
+  // Bekleyen hazır paket yanıtı, sonradan yapılan tür/paket seçimini ezmesin.
+  const pickRun = useRef(0);
+
   // Bu sunucu sürümünün ajan paketi, dosya yüklemeden kütüphaneye eklenir ve seçilir.
   async function pickBundledAgent(platform: "windows" | "darwin") {
+    const run = ++pickRun.current;
     setBusy(true);
     setError(null);
     try {
@@ -180,9 +191,10 @@ function Draft({ query, visible, onMeta, onDone, baseline }: Props & { baseline?
         body: { platform },
       });
       reloadPackages();
-      setPackageId(p.id);
+      if (run === pickRun.current) setPackageId(p.id);
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : t("errors.unknown"));
+      if (run === pickRun.current)
+        setError(err instanceof Error && err.message ? err.message : t("errors.unknown"));
     } finally {
       setBusy(false);
     }
@@ -210,6 +222,24 @@ function Draft({ query, visible, onMeta, onDone, baseline }: Props & { baseline?
     "summary",
   ];
   const activeTab = tabs.includes(tab) ? tab : "content";
+  // Makine listesi ilk kez Hedef sekmesi açılınca yüklenir; sonra filtreleriyle birlikte bağlı kalır.
+  const [targetSeen, setTargetSeen] = useState(false);
+  if (activeTab === "target" && !targetSeen) setTargetSeen(true);
+  // Toplu seçim kısıtı: paketin platformu; pakette tüm paket adımları aynı platformdaysa o platform.
+  const stepPlatforms = new Set(
+    kind === "bundle"
+      ? rows.flatMap(({ step }) =>
+          step.kind === "deploy_package"
+            ? packageOptions.filter((p) => p.id === step.package_id).map((p) => p.platform)
+            : [],
+        )
+      : usesPackage && pkg
+        ? [pkg.platform]
+        : [],
+  );
+  const targetPlatform = stepPlatforms.size === 1 ? [...stepPlatforms][0] : "";
+  // Toplu pakette her paket adımının platformu tüm hedeflerle uyuşmalı.
+  const mismatch = targets.some((m) => [...stepPlatforms].some((p) => m.os_platform !== p));
   // Dar ekranda seçili sekme kaydırılmış şeridin dışında kalmasın.
   useEffect(() => {
     if (visible) document.getElementById(`${ids}-tab-${activeTab}`)?.scrollIntoView?.({ block: "nearest" });
@@ -248,10 +278,11 @@ function Draft({ query, visible, onMeta, onDone, baseline }: Props & { baseline?
   }
   // Varsayılan geçerlilik bilinmeden süre çakışması denetlenemez.
   if (interactive && !expiresHours) add("schedule", "settings");
-  if (presetStatus === "loading") add("target", "loading");
+  if (presetStatus === "loading" || selecting) add("target", "loading");
   else if (presetStatus === "error") add("target", "preset");
   else if (!hasTargets) add("target", "targets");
   if (mismatch) add("target", "mismatch");
+  if (mixedShell) add("target", "mixedShell");
   if (!within(timeout, 30, 86400)) add("schedule", "timeout");
   if (bandwidth !== 0 && !(bandwidth >= 64)) add("schedule", "bandwidth");
   if (expires !== 0 && !within(expires, 1, 720)) add("schedule", "expires");
@@ -290,26 +321,29 @@ function Draft({ query, visible, onMeta, onDone, baseline }: Props & { baseline?
   ]);
   const [pristine] = useState(signature);
   const dirty = signature !== pristine;
-  useEffect(() => onMeta({ title, detail, dirty }), [onMeta, title, detail, dirty]);
+  useEffect(
+    () => onMeta({ title, detail, dirty, sending: submitting }),
+    [onMeta, title, detail, dirty, submitting],
+  );
+
+  const targetNames = () => [
+    ...targets.slice(0, SHOWN_TARGETS).map((m) => m.hostname),
+    ...(targets.length > SHOWN_TARGETS ? [t("machineList.more", { n: targets.length - SHOWN_TARGETS })] : []),
+    ...groupIds.map(groupName),
+  ];
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (sending.current || busy || problems.length) return;
     if (kind === "bundle") {
-      const scope = allMachines
-        ? t("actions.wizard.allMachines")
-        : [
-            ...targets.map((m) => m.hostname),
-            ...groupIds.map((id) =>
-              groups.status === "ok" ? (groups.data.items.find((g) => g.id === id)?.name ?? id) : id,
-            ),
-          ].join(", ");
+      const scope = allMachines ? t("actions.wizard.allMachines") : targetNames().join(", ");
       if (!scope || !window.confirm(t("bundle.confirm", { name: bundleName, steps: rows.length, scope })))
         return;
     }
     if (kind === "bundle" && rows.some((r) => r.step.prompt?.force) && !window.confirm(t("prompt.force")))
       return;
     sending.current = true;
+    setSubmitting(true);
     setBusy(true);
     setError(null);
     try {
@@ -340,12 +374,15 @@ function Draft({ query, visible, onMeta, onDone, baseline }: Props & { baseline?
       const invalid = err instanceof Error && "code" in err && err.code === "request.invalid";
       setError(invalid ? err.message : t(errorKey(err), { defaultValue: t("errors.unknown") }));
       sending.current = false;
+      setSubmitting(false);
       setBusy(false);
     }
   }
 
   function tabKeys(e: KeyboardEvent<HTMLDivElement>) {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    // Adım menüsü geniş ekranda dikey olduğundan yukarı/aşağı okları da çalışır.
+    const forward = e.key === "ArrowRight" || e.key === "ArrowDown";
+    const step = forward ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (!step) return;
     e.preventDefault();
     const next = tabs[(tabs.indexOf(activeTab) + step + tabs.length) % tabs.length]!;
@@ -461,6 +498,7 @@ function Draft({ query, visible, onMeta, onDone, baseline }: Props & { baseline?
                     checked={kind === k}
                     disabled={!ok}
                     onChange={() => {
+                      pickRun.current++;
                       setKind(k);
                       setPackageId("");
                       // Önceki türün bildirimi/yinelemesi fark edilmeden gönderilmesin.
@@ -492,7 +530,10 @@ function Draft({ query, visible, onMeta, onDone, baseline }: Props & { baseline?
                   className="select"
                   required
                   value={packageId}
-                  onChange={(e) => setPackageId(e.target.value)}
+                  onChange={(e) => {
+                    pickRun.current++;
+                    setPackageId(e.target.value);
+                  }}
                 >
                   <option value="">{t("actions.wizard.pickPackage")}</option>
                   {packageOptions.map((p) => (
@@ -549,6 +590,9 @@ function Draft({ query, visible, onMeta, onDone, baseline }: Props & { baseline?
                 />
                 <span className="hint">{t("actions.wizard.commandHint")}</span>
               </label>
+              {mixedShell && (
+                <div className="alert alert-danger">{t("actions.wizard.mixedPlatformShell")}</div>
+              )}
               {canCmd &&
                 can("machines.read") &&
                 (effectiveShell === "powershell" || effectiveShell === "cmd") && (
@@ -571,7 +615,15 @@ function Draft({ query, visible, onMeta, onDone, baseline }: Props & { baseline?
           {presetStatus === "loading" ? (
             <p className="muted">{t("common.loading")}</p>
           ) : (
-            <MachinePicker selected={targets} onAdd={(m) => setTargets((ts) => [...ts, m])} />
+            targetSeen && (
+              <MachineTargetList
+                selected={targets}
+                onChange={setTargets}
+                groups={groups.status === "ok" ? groups.data.items : []}
+                platform={targetPlatform}
+                onBusy={setSelecting}
+              />
+            )
           )}
           {groups.status === "ok" && groups.data.items.length > 0 && (
             <fieldset className="day-picker">
@@ -609,14 +661,17 @@ function Draft({ query, visible, onMeta, onDone, baseline }: Props & { baseline?
           </label>
           {mismatch && (
             <div className="alert alert-danger">
-              {t("actions.wizard.platformMismatch", { platform: t(`machines.platform.${pkg!.platform}`) })}
+              {t("actions.wizard.platformMismatch", {
+                platform: [...stepPlatforms].map((p) => t(`machines.platform.${p}`)).join(" + "),
+              })}
             </div>
           )}
+          {mixedShell && <div className="alert alert-danger">{t("actions.wizard.mixedPlatformShell")}</div>}
           {targets.length === 0 ? (
             <p className="muted small">{t("actions.wizard.noTargets")}</p>
           ) : (
             <ul className="list-rows">
-              {targets.map((m) => (
+              {targets.slice(0, SHOWN_TARGETS).map((m) => (
                 <li key={m.id}>
                   <PlatformIcon platform={m.os_platform} />
                   <span className="grow strong">{m.hostname}</span>
@@ -629,6 +684,9 @@ function Draft({ query, visible, onMeta, onDone, baseline }: Props & { baseline?
                   </button>
                 </li>
               ))}
+              {targets.length > SHOWN_TARGETS && (
+                <li className="muted">{t("machineList.more", { n: targets.length - SHOWN_TARGETS })}</li>
+              )}
             </ul>
           )}
         </div>
@@ -781,12 +839,14 @@ function Draft({ query, visible, onMeta, onDone, baseline }: Props & { baseline?
               <dd>{t(`actions.kind.${kind}`)}</dd>
               <dt>{t("window.tab.content")}</dt>
               <dd>{contentSummary || "—"}</dd>
+              {kind === "run_command" && (
+                <>
+                  <dt>{t("actions.wizard.shell")}</dt>
+                  <dd>{mixedShell ? "—" : effectiveShell}</dd>
+                </>
+              )}
               <dt>{t("window.tab.target")}</dt>
-              <dd>
-                {allMachines
-                  ? t("actions.wizard.allMachines")
-                  : [...targets.map((m) => m.hostname), ...groupIds.map(groupName)].join(", ") || "—"}
-              </dd>
+              <dd>{allMachines ? t("actions.wizard.allMachines") : targetNames().join(", ") || "—"}</dd>
               <dt>{t("window.tab.schedule")}</dt>
               <dd>
                 {[

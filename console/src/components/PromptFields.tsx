@@ -70,7 +70,7 @@ export function PromptFields({
             onChange={(seconds) => edit({ ...p, seconds })}
           />
         )}
-        {p.operation === "restart" && (
+        {p.operation !== "notice" && (
           <>
             <NumberField
               label={t("prompt.limit")}
@@ -82,11 +82,11 @@ export function PromptFields({
                 edit({
                   ...p,
                   deferrals,
-                  defer_minutes: deferrals === 0 ? 0 : p.defer_minutes === 0 ? 15 : p.defer_minutes,
+                  defer_minutes: deferrals === 0 ? 0 : p.defer_minutes || 15,
                 })
               }
             />
-            {p.deferrals !== 0 && (
+            {(p.deferrals ?? 0) !== 0 && (
               <NumberField
                 label={t("prompt.minutes")}
                 min={1}
@@ -98,7 +98,7 @@ export function PromptFields({
                 onChange={(defer_minutes) => edit({ ...p, defer_minutes })}
               />
             )}
-            {can("machines.manage") && (
+            {p.operation === "restart" && can("machines.manage") && (
               <label className="check">
                 <input
                   type="checkbox"
@@ -110,7 +110,8 @@ export function PromptFields({
             )}
           </>
         )}
-        {p.operation === "restart" && !Number.isNaN(total) && (
+        {p.operation === "deploy_package" && <p className="small">{t("prompt.deferInstallHint")}</p>}
+        {(p.operation === "restart" || !!p.deferrals) && !Number.isNaN(total) && (
           <p className="small">
             {t("prompt.total", {
               defer: duration((p.deferrals ?? 0) * (p.defer_minutes ?? 0) * 60),
@@ -150,9 +151,15 @@ function PromptPreview({ value: p }: { value: Prompt }) {
               : {clock}
             </p>
           )}
+          {p.operation === "deploy_package" && left > 0 && (
+            <p className="muted small">{t("prompt.screen.deferInfo", { minutes: p.defer_minutes || 0 })}</p>
+          )}
           <div className="aw-preview-buttons">
             {p.operation === "restart" && left > 0 && (
               <span>{t("prompt.screen.defer", { minutes: p.defer_minutes || 0, left })}</span>
+            )}
+            {p.operation === "deploy_package" && left > 0 && (
+              <span>{t("prompt.screen.deferInstall", { left })}</span>
             )}
             <span className="aw-preview-primary">{t(`prompt.screen.button.${p.operation}`)}</span>
           </div>

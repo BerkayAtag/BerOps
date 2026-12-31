@@ -28,7 +28,7 @@ func showPrompt(ctx context.Context, p protocol.Prompt) (int, error) {
 	defer token.Close()
 	limit := time.Duration(p.Seconds+30) * time.Second
 	if p.Operation == protocol.JobNotice {
-		limit = 15 * time.Minute
+		limit = protocol.NoticeLimit
 	}
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
@@ -47,6 +47,9 @@ func showPrompt(ctx context.Context, p protocol.Prompt) (int, error) {
 	}
 	return exit.ExitCode(), nil
 }
+
+// bootTime, bilgisayarın son açılış zamanıdır.
+func bootTime() time.Time { return time.Now().Add(-windows.DurationSinceBoot()) }
 
 // Kullanıcı onaylamış veya yönetici zorlamıştır. /f olmadan oturum açık kullanıcı varken komut
 // reddedilebilir; ilk istekteki 60 saniyelik Windows uyarısı çalışmayı kaydetmek için son süredir.

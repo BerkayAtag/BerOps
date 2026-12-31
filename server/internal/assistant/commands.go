@@ -13,6 +13,11 @@ import (
 //go:embed commands.json
 var commandsJSON []byte
 
+// Kurumsal görevler ayrı dosyadadır; ikisi tek katalog olarak yüklenir.
+//
+//go:embed commands_enterprise.json
+var enterpriseJSON []byte
+
 // command gözden geçirilmiş tek bir görevdir. CMD boşsa PowerShell komutu sarmalanır.
 type command struct {
 	ID       string            `json:"id"`
@@ -37,6 +42,7 @@ type topic struct {
 	phrases []phrase
 	command *command
 	guide   *guideEntry
+	script  *script
 }
 
 type index struct {
@@ -77,8 +83,12 @@ func newIndex(topics []topic) *index {
 
 var catalog = func() *index {
 	var list []command
-	if err := json.Unmarshal(commandsJSON, &list); err != nil {
-		panic("komut kataloğu bozuk: " + err.Error())
+	for _, raw := range [][]byte{commandsJSON, enterpriseJSON} {
+		var part []command
+		if err := json.Unmarshal(raw, &part); err != nil {
+			panic("komut kataloğu bozuk: " + err.Error())
+		}
+		list = append(list, part...)
 	}
 	topics := make([]topic, 0, len(list))
 	for i := range list {
@@ -210,6 +220,8 @@ func (t *topic) fill(a analysis, p phrase) (map[string]string, bool) {
 	var params map[string]string
 	if t.command != nil {
 		params = t.command.Params
+	} else if t.script != nil {
+		params = t.script.params
 	}
 	values := map[string]string{}
 	put := func(kind, v string) bool {
@@ -361,7 +373,7 @@ func (h hit) draftReply(shell string) Reply {
 	if !c.ReadOnly {
 		state = pick(h.english, warnTR, warnEN)
 	}
-	return Reply{Text: c.describe(h) + "\n" + state, Draft: &Draft{Shell: shell, Code: code}}
+	return Reply{Text: c.describe(h) + "\n" + state + "\n" + usageTip(code, h.english), Draft: &Draft{Shell: shell, Code: code}}
 }
 
 // helpReply aynı kaydı yardım panelinde düz metin olarak gösterir.
@@ -385,6 +397,7 @@ func (h hit) helpReply(a analysis) Reply {
 	} else {
 		b.WriteString("\n\n" + pick(h.english, warnTR, warnEN))
 	}
+	b.WriteString("\n" + usageTip(ps, h.english))
 	b.WriteString(pick(h.english, "\n\nKaynak: Yerel komut kataloğu · ", "\n\nSource: Local command catalog · ") + c.ID)
 	return Reply{Text: b.String()}
 }
@@ -393,9 +406,18 @@ func localDraft(r Request) (Reply, bool) {
 	if r.Mode != "draft" || !validShell(r.Shell) {
 		return Reply{}, false
 	}
-	h, ok := catalog.exact(r.Message, analyze(r.Message))
-	if !ok {
-		return Reply{}, false
+	a := analyze(r.Message)
+	if h, ok := catalog.exact(r.Message, a); ok {
+		return h.draftReply(r.Shell), true
 	}
-	return h.draftReply(r.Shell), true
+	if h, near, ok := findScript(r.Message, a); ok {
+		return h.scriptReply(r.Shell, near, isEnglish(r.Message)), true
+	}
+	// Şablonu olmayan betik isteği tek satırlık katalog göreviyle karşılanabilir.
+	if scriptWord.MatchString(a.text) {
+		if h, ok := catalog.exact(r.Message, a.without(scriptNoise)); ok {
+			return h.draftReply(r.Shell), true
+		}
+	}
+	return Reply{}, false
 }

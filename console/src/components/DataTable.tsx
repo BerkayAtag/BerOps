@@ -30,6 +30,10 @@ interface DataTableProps<T extends RowData> {
   emptyText?: string;
   onRowClick?: (row: T) => void;
   label: string;
+  /** Verilirse false dönen satırlar seçilemez. */
+  canSelect?: (row: T) => boolean;
+  /** Satır seçim kutusunun erişilebilir adı. */
+  rowLabel?: (row: T) => string;
 }
 
 /**
@@ -41,6 +45,7 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
   const manual = props.serverTotal !== undefined;
   const selectable = props.rowSelection !== undefined;
 
+  const { rowLabel } = props;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const columns = useMemo<ColumnDef<Features, T, any>[]>(() => {
     if (!selectable) return props.columns;
@@ -64,7 +69,8 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
         <input
           type="checkbox"
           className="checkbox"
-          aria-label={t("table.selectRow")}
+          aria-label={rowLabel?.(row.original) ?? t("table.selectRow")}
+          disabled={!row.getCanSelect()}
           checked={row.getIsSelected()}
           onClick={(e) => e.stopPropagation()}
           onChange={row.getToggleSelectedHandler()}
@@ -72,7 +78,7 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
       ),
     };
     return [select, ...props.columns];
-  }, [props.columns, selectable, t]);
+  }, [props.columns, rowLabel, selectable, t]);
 
   const table = useTable({
     features,
@@ -87,7 +93,7 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
     onSortingChange: props.onSortingChange,
     onPaginationChange: props.onPaginationChange,
     onRowSelectionChange: props.onRowSelectionChange,
-    enableRowSelection: selectable,
+    enableRowSelection: selectable && props.canSelect ? (row) => props.canSelect!(row.original) : selectable,
     manualSorting: manual,
     manualPagination: manual,
     rowCount: manual ? props.serverTotal : undefined,
@@ -154,7 +160,15 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
                 onClick={props.onRowClick ? () => props.onRowClick!(row.original) : undefined}
               >
                 {row.getAllCells().map((cell) => (
-                  <td key={cell.id} className={cell.column.id === "_select" ? "col-select" : undefined}>
+                  <td
+                    key={cell.id}
+                    className={cell.column.id === "_select" ? "col-select" : undefined}
+                    data-label={
+                      typeof cell.column.columnDef.header === "string"
+                        ? cell.column.columnDef.header
+                        : undefined
+                    }
+                  >
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>
                 ))}

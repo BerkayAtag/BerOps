@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/BerkayAtag/BerOps/server/internal/ad"
 	"github.com/BerkayAtag/BerOps/server/internal/store"
@@ -220,6 +221,44 @@ func (s *Server) handleListMachines(w http.ResponseWriter, r *http.Request, sess
 		f.Online = &v
 	}
 	f.Tag = q.Get("tag")
+	f.User, f.Manufacturer, f.Model = q.Get("user"), q.Get("manufacturer"), q.Get("model")
+	f.OS, f.AgentVersion = q.Get("os"), q.Get("agent_version")
+	for _, p := range []struct {
+		name string
+		dst  **bool
+	}{{"logged_in", &f.LoggedIn}, {"reboot_pending", &f.RebootPending}} {
+		switch v := q.Get(p.name); v {
+		case "":
+		case "true", "false":
+			b := v == "true"
+			*p.dst = &b
+		default:
+			writeError(w, http.StatusBadRequest, codeInvalidRequest, p.name+" true veya false olmalı")
+			return
+		}
+	}
+	for _, p := range []struct {
+		name string
+		dst  *time.Duration
+	}{{"seen_within", &f.SeenWithin}, {"not_seen_for", &f.NotSeenFor}} {
+		v := q.Get(p.name)
+		if v == "" {
+			continue
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > maxSeenMinutes {
+			writeError(w, http.StatusBadRequest, codeInvalidRequest, p.name+" dakika cinsinden pozitif tam sayı olmalı")
+			return
+		}
+		*p.dst = time.Duration(n) * time.Minute
+	}
+	// Veritabanına geçersiz metin (NUL, bozuk UTF-8) gönderilmez.
+	for _, v := range []string{f.Search, f.Tag, f.User, f.Manufacturer, f.Model, f.OS, f.AgentVersion} {
+		if !utf8.ValidString(v) || strings.ContainsRune(v, 0) {
+			writeError(w, http.StatusBadRequest, codeInvalidRequest, "Geçersiz filtre değeri")
+			return
+		}
+	}
 	if gid := q.Get("group_id"); gid != "" {
 		g, ok := s.groupFromID(w, r, gid)
 		if !ok {
@@ -234,6 +273,19 @@ func (s *Server) handleListMachines(w http.ResponseWriter, r *http.Request, sess
 		return
 	}
 	writeJSON(w, http.StatusOK, machineListResponse{Items: items, Total: total, Page: page, PageSize: size})
+}
+
+// maxSeenMinutes, seen_within ve not_seen_for üst sınırıdır (yaklaşık 10 yıl).
+const maxSeenMinutes = 10 * 366 * 24 * 60
+
+func (s *Server) handleMachineFacets(w http.ResponseWriter, r *http.Request, sess *store.Session) {
+	facets, err := s.store.GetMachineFacets(r.Context(), sess.User.Scope())
+	if err != nil {
+		s.log.Error("filtre seçenekleri okunamadı", "hata", err)
+		writeError(w, http.StatusInternalServerError, codeInternal, "Sunucu hatası")
+		return
+	}
+	writeJSON(w, http.StatusOK, facets)
 }
 
 func (s *Server) handleFleetSummary(w http.ResponseWriter, r *http.Request, sess *store.Session) {

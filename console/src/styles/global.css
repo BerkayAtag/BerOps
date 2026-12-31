@@ -39,6 +39,12 @@ p {
 
 a {
   color: var(--ber-primary-text);
+  text-decoration: none;
+}
+
+/* Metin içi bağlantı alt çizgi yerine renk ve kalınlıkla ayrılır. */
+p a {
+  font-weight: 600;
 }
 
 code,
@@ -981,10 +987,6 @@ input[type="radio"] {
   text-decoration: none;
 }
 
-.table a:hover {
-  text-decoration: underline;
-}
-
 .pager {
   display: flex;
   align-items: center;
@@ -1861,7 +1863,8 @@ a.user-chip {
 
 /* Makine etiketleri */
 .tag a {
-  color: inherit;
+  color: var(--ber-primary-text);
+  font-weight: 600;
 }
 .tag-remove {
   margin-left: 4px;

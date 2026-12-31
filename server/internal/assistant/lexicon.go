@@ -48,6 +48,8 @@ iyilestirme iyilestir>iyilestirme remediation>iyilestirme kademeli rollout>kadem
 zamanla schedule>zamanla ileri gecerlilik expiry>gecerlilik suresi hedef target>hedef filo fleet>filo sec select>sec etiket tag>etiket kutuphane library>kutuphane katalog catalog>katalog hazir ready>hazir rapor report>rapor
 terminal rol role>rol yetki teknisyen technician>teknisyen readonly api relay kod code>kod kanal eposta mail>eposta email>eposta webhook sinir limit>sinir hizlandir bant bandwidth>bant dagit dagitim deploy>dagit deployment>dagitim
 aksiyon action>aksiyon yeni new>yeni baseline taslak draft>taslak berai kucult minimize>kucult sekme tab>sekme cevrimdisi offline>cevrimdisi gorunmuyor gorunme>gorunmuyor yedek yedeg>yedek backup>yedek
+baslatilamayan csv json envanter inventory>envanter kilitli kilitlen>kilitli locked>kilitli monitor modul module>modul anakart birim volume>birim entra intune wsus wmi cim winrm kerberos bilet ticket>bilet zaman asim>asimi asimi timeout>asimi
+sertifika filtre filter>filtre filtrele>filtre model uretici manufacturer>uretici cevrimici online>cevrimici eslesen matching>eslesen kurtarma recovery>kurtarma
 `
 
 // Ekler zincir halinde sınanır: "hizmet"+"ler"+"in"+"i".

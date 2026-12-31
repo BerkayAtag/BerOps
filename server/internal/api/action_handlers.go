@@ -718,6 +718,20 @@ func (s *Server) prepareAction(w http.ResponseWriter, r *http.Request, sess *sto
 				return
 			}
 		}
+		if req.Kind == protocol.JobDeployPackage && req.Prompt.Deferrals > 0 {
+			old := 0
+			for _, p := range platforms {
+				if !slices.Contains(p.Capabilities, protocol.CapabilityDeferInstall) {
+					old++
+				}
+			}
+			if old > 0 {
+				writeError(w, 400, codeInvalidRequest, fmt.Sprintf(
+					"%d makinenin ajanı kurulum ertelemeyi desteklemiyor (BerOps 1.8.0 veya öncesi); "+
+						"önce ajanı güncelleyin veya erteleme hakkını 0 yapın", old))
+				return
+			}
+		}
 	}
 	job := protocol.Job{
 		Prompt: req.Prompt,
