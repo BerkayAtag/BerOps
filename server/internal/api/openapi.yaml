@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: BerOps API
-  version: 1.8.0
+  version: 1.9.0
   description: |
     BerOps konsol ve ajan API'si.
 
@@ -68,7 +68,7 @@ components:
     Prompt:
       type: object
       required: [operation, message]
-      description: 'Windows interactive. İşlem adım türüyle eşleşir. Notta süre yok; kurulumda en az 10, yeniden başlatmada 60 saniye. Erteleme ve zorlama yalnız yeniden başlatmada.'
+      description: 'Windows interactive. İşlem adım türüyle eşleşir. Notta süre yok; kurulumda en az 10, yeniden başlatmada 60 saniye. Erteleme kurulumda ve yeniden başlatmada 0-5 kez, her biri 1-240 dakikadır; erteleme yoksa defer_minutes 0 olmalıdır. Ertelemeli kurulumda her hedefin ajanı defer_install yeteneğini bildirmelidir (yoksa 400). Geri sayımlar ve ertelemeler geçerlilik süresinden kısa olmalıdır. Zorlama yalnız yeniden başlatmada.'
       properties:
         operation: {type: string, enum: [notice, restart, deploy_package]}
         message: {type: string, minLength: 1, maxLength: 500}
@@ -174,6 +174,16 @@ components:
         last_seen_at: { type: [string, "null"], format: date-time }
         agent_started_at: { type: [string, "null"], format: date-time }
         last_errors: { type: array, items: { type: string } }
+        logged_in_user: { type: [string, "null"], description: "null: bilinmiyor; boş metin: kimse oturum açmamış. Son heartbeat'teki değerdir" }
+        manufacturer: { type: string }
+        model: { type: string }
+        serial_number: { type: string }
+        last_boot_at: { type: [string, "null"], format: date-time }
+    FacetValue:
+      type: object
+      properties:
+        value: { type: string }
+        count: { type: integer }
     HostInfo:
       type: object
       required: [hostname, os_platform]
@@ -191,6 +201,11 @@ components:
           maxItems: 32
           items: { type: string, maxLength: 64 }
           description: "İsteğe bağlı iş türleri (ör. update_agent); eski ajanlar göndermez"
+        logged_in_user: { type: string, maxLength: 256, description: "Alan yoksa bilinmiyor; boş metin kimse yok" }
+        manufacturer: { type: string, maxLength: 128 }
+        model: { type: string, maxLength: 128 }
+        serial_number: { type: string, maxLength: 64 }
+        last_boot_at: { type: string, format: date-time }
     MissingPatch:
       type: object
       properties:
@@ -379,7 +394,16 @@ paths:
       security: [{ session: [] }]
       x-ber-permission: machines.read
       parameters:
-        - { name: q, in: query, schema: { type: string }, description: "Hostname, IP, işletim sistemi, yama seviyesi veya OU içinde arar" }
+        - { name: q, in: query, schema: { type: string }, description: "Hostname, IP, işletim sistemi, yama seviyesi, OU, kullanıcı, üretici, model veya seri no içinde arar" }
+        - { name: logged_in, in: query, schema: { type: boolean }, description: "true: oturum açmış kullanıcı var; false: kimse yok. Bilinmeyenler ikisinde de yer almaz" }
+        - { name: user, in: query, schema: { type: string }, description: "Kullanıcı adının parçası (büyük/küçük harf duyarsız)" }
+        - { name: manufacturer, in: query, schema: { type: string }, description: "Tam eşleşme (büyük/küçük harf duyarsız)" }
+        - { name: model, in: query, schema: { type: string }, description: "Tam eşleşme (büyük/küçük harf duyarsız)" }
+        - { name: os, in: query, schema: { type: string }, description: "İşletim sistemi adı (os_name), tam eşleşme (büyük/küçük harf duyarsız)" }
+        - { name: agent_version, in: query, schema: { type: string }, description: Tam eşleşme }
+        - { name: seen_within, in: query, schema: { type: integer, minimum: 1, maximum: 5270400 }, description: Son bu kadar dakika içinde görülenler }
+        - { name: not_seen_for, in: query, schema: { type: integer, minimum: 1, maximum: 5270400 }, description: "Bu kadar dakikadır görülmeyenler (hiç görülmeyenler dahil)" }
+        - { name: reboot_pending, in: query, schema: { type: boolean }, description: Envanteri olmayan makine false sayılır }
         - { name: platform, in: query, schema: { type: string, enum: [windows, darwin] } }
         - { name: status, in: query, schema: { type: string, enum: [active, pending, rejected, revoked] } }
         - { name: online, in: query, schema: { type: boolean } }
@@ -389,7 +413,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [hostname, os, os_build, agent_version, last_seen_at, enrolled_at, missing_count, missing_critical, app_count, risk, vulns, status]
+            enum: [hostname, os, os_build, agent_version, last_seen_at, enrolled_at, missing_count, missing_critical, app_count, risk, vulns, status, user, manufacturer, model, serial_number, last_boot_at]
             default: hostname
         - { name: desc, in: query, schema: { type: boolean, default: false } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
@@ -421,6 +445,24 @@ paths:
                   total: { type: integer }
                   page: { type: integer }
                   page_size: { type: integer }
+  /api/v1/machines/facets:
+    get:
+      tags: [Makineler]
+      summary: Filtre seçenekleri ve makine sayıları (OU kapsamına göre)
+      security: [{ session: [] }]
+      x-ber-permission: machines.read
+      responses:
+        "200":
+          description: Her liste sayıya göre azalan sıradadır (en çok 500 değer); boş değerler yer almaz
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  models: { type: array, items: { $ref: "#/components/schemas/FacetValue" } }
+                  os: { type: array, items: { $ref: "#/components/schemas/FacetValue" } }
+                  manufacturers: { type: array, items: { $ref: "#/components/schemas/FacetValue" } }
+                  tags: { type: array, items: { $ref: "#/components/schemas/FacetValue" } }
   /api/v1/machines/summary:
     get:
       tags: [Makineler]

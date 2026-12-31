@@ -261,3 +261,42 @@ func TestActionExpiry(t *testing.T) {
 		t.Errorf("süre dolumu = %v", out)
 	}
 }
+
+// Çalışan iş yeniden verilmez; ajan başlamadığını bildirirse verilir, sonuç gelmezse kapatılır.
+func TestRunningTargetReopenAndTimeout(t *testing.T) {
+	e := newEnv(t)
+	e.createUser("admin", "admin")
+	_, ag := e.enroll(e.adminCreateKey(map[string]any{"name": "sure"}), "PC-003")
+	client := e.agentClient(ag.tlsCert(t))
+	admin := e.browser()
+	expectStatus(t, admin.login("admin", testPassword), 200, "giriş")
+	resp, act := admin.do("POST", "/api/v1/actions", map[string]any{"kind": "run_command", "shell": "cmd", "command": "ver",
+		"machine_ids": []string{ag.id}, "expires_hours": 1}, true)
+	expectStatus(t, resp, 201, "komut")
+	id := act["id"].(string)
+	report := func(status string, pending int) {
+		t.Helper()
+		r, _ := e.postAgent(client, fmt.Sprintf(protocol.PathJobStatusFmt, id), protocol.JobStatusRequest{Status: status})
+		expectStatus(t, r, 204, status)
+		if hr := e.heartbeat(client, nil); hr.PendingJobs != pending {
+			t.Errorf("%s: bekleyen iş %d, beklenen %d", status, hr.PendingJobs, pending)
+		}
+	}
+	report("running", 0)
+	report("downloading", 1)
+	report("running", 0)
+
+	for _, step := range []struct {
+		after  time.Duration
+		status string
+	}{{2 * time.Hour, "running"}, {26 * time.Hour, "failed"}} {
+		if _, err := e.store.ExpireActions(t.Context(), e.clock.Add(step.after)); err != nil {
+			t.Fatal(err)
+		}
+		resp, out := admin.do("GET", "/api/v1/actions/"+id, nil, false)
+		expectStatus(t, resp, 200, "detay")
+		if got := out["targets"].([]any)[0].(map[string]any)["status"]; got != step.status {
+			t.Errorf("%s sonra durum %v, beklenen %s", step.after, got, step.status)
+		}
+	}
+}

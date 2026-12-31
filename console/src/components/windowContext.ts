@@ -6,7 +6,7 @@ export type CatalogDraft = {
   onDone: (machines: number) => void;
 };
 
-export type WindowMeta = { title: string; detail: string; dirty: boolean };
+export type WindowMeta = { title: string; detail: string; dirty: boolean; sending?: boolean };
 
 export type ActionWindowsApi = {
   /** /aksiyonlar/yeni sorgusuyla bir aksiyon penceresi açar. token, aynı isteğin iki kez işlenmesini önler. */

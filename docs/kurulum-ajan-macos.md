@@ -56,6 +56,8 @@ Konsoldan inen paketi MDM'e yükleyip dağıtabilirsiniz; 2. adım gerekmez. MDM
 
 ## Güncelleme ve kaldırma
 
+> **Önce sunucu, sonra ajan.** Yeni ajan eski sunucuyla çalışmaz (1.9.0 ajanı için sunucu da 1.9.0 olmalıdır). / **Server first, then agents.** A 1.9.0 agent needs a 1.9.0 server.
+
 - **Konsoldan güncelleme (1.3 ve üstü ajanlar):** Sunucuyu yükselttikten sonra **Makineler** listesinde makineleri seçip **Ajanı güncelle** deyin; güncel paketi sunucu kütüphaneye kendisi ekler. Ajan paketi ayrı, tek seferlik bir launchd işiyle kurar ve yeniden başlar; sonucu yeni sürüm bildirir. `agents.manage` izni gerekir.
 - **Elle güncelleme:** Yeni paketi kurun. Kimlik korunur.
 - **Kaldırma:** `sudo /usr/local/bin/berops-agent-uninstall`. Daemon durdurulur; program, launchd tanımı, veri klasörü ve paket kaydı (`pkgutil --forget`) silinir.

@@ -65,6 +65,10 @@ type journalEntry struct {
 	UpdateFrom string `json:"update_from,omitempty"`
 	UpdateLog  string `json:"update_log,omitempty"`
 	PackageSHA string `json:"package_sha,omitempty"`
+	// Defer doluysa kurulum henüz başlamamıştır; iş geri sayımı veya ertelemenin bitmesini bekler.
+	Defer *deferState `json:"defer,omitempty"`
+	// RestartAt doluysa yeniden başlatma istenmiştir; sonuç açılış zamanıyla doğrulanır.
+	RestartAt *time.Time `json:"restart_at,omitempty"`
 }
 
 const journalFile = "journal.json"
@@ -95,10 +99,14 @@ type Runner struct {
 	// yükleyici günlüğüdür). Bloklamamalıdır.
 	FinishUpdate func(logFile string)
 
+	show    func(ctx context.Context, p protocol.Prompt) (int, error)
+	boot    func() time.Time
 	now     func() time.Time
 	mu      sync.Mutex
 	journal map[string]*journalEntry
-	wake    chan struct{}
+	// retrying, bildirim yinelemesinin zamanlandığını belirtir (mu ile korunur).
+	retrying bool
+	wake     chan struct{}
 }
 
 // New, varsayılan yürütücüyle bir Runner üretir.
@@ -109,7 +117,7 @@ func New(dir string, c Client, log *slog.Logger, machineID string, key func() ed
 		dir = abs
 	}
 	return &Runner{Dir: dir, Client: c, Log: log, MachineID: machineID, Key: key, Exec: Execute,
-		StartUpdate: StartUpdate, FinishUpdate: FinishUpdate, now: time.Now, wake: make(chan struct{}, 1)}
+		StartUpdate: StartUpdate, FinishUpdate: FinishUpdate, show: showPrompt, boot: bootTime, now: time.Now, wake: make(chan struct{}, 1)}
 }
 
 // Notify, heartbeat'te bekleyen iş bildirildiğinde çağrılır.
@@ -134,6 +142,17 @@ func (r *Runner) load() {
 	// Ajan iş çalışırken durduysa sonuç bilinemez; iş başarısız sayılır ve tekrar çalıştırılmaz
 	// (yükleyicinin iki kez çalışması daha büyük sorun yaratabilir).
 	for _, e := range r.journal {
+		if !protocol.FinalTargetStatus(e.Status) && e.Defer != nil {
+			// Kurulum başlamamıştı: sunucu işi yeniden verir, kalan haklarla sürer.
+			r.wakeAt(e.Defer.Until)
+			continue
+		}
+		if !protocol.FinalTargetStatus(e.Status) && e.RestartAt != nil {
+			if !r.resolveRestart(e) {
+				r.wakeAt(e.RestartAt.Add(restartLimit))
+			}
+			continue
+		}
 		if !protocol.FinalTargetStatus(e.Status) && e.UpdateFrom != "" {
 			// Ajan güncellemesi sırasında yeniden başlama beklenen durumdur.
 			r.resolveUpdate(e)
@@ -162,10 +181,20 @@ func (r *Runner) save() {
 	}
 	if err := os.MkdirAll(r.Dir, 0o700); err == nil {
 		tmp := filepath.Join(r.Dir, journalFile+".tmp")
-		if os.WriteFile(tmp, b, 0o600) == nil {
+		if writeSynced(tmp, b) == nil {
 			_ = os.Rename(tmp, filepath.Join(r.Dir, journalFile))
 		}
 	}
+}
+
+// writeSynced, dosyayı diske boşaltarak yazar; elektrik kesintisinde günlük geride kalmasın.
+func writeSynced(path string, b []byte) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(b)
+	return errors.Join(err, f.Sync(), f.Close())
 }
 
 // journalKey, işin günlük anahtarıdır: ilk denemede aksiyon kimliği, yeniden denemelerde
@@ -204,7 +233,9 @@ func (r *Runner) Process(ctx context.Context) {
 	if r.journal == nil {
 		r.load()
 	}
+	r.resolveRestarts()
 	r.flushReports(ctx)
+	r.reopenDeferred(ctx)
 	key := r.Key()
 	if len(key) != ed25519.PublicKeySize {
 		r.Log.Warn("aksiyon imza anahtarı yok; işler çalıştırılmayacak")
@@ -235,6 +266,12 @@ func (r *Runner) Process(ctx context.Context) {
 			}
 			continue
 		}
+		if prev != nil && prev.RestartAt != nil {
+			continue // yeniden başlatmanın sonucu bekleniyor; komut yinelenmez
+		}
+		if d := r.deferred(job); d != nil && r.now().Before(d.Until) {
+			continue // ertelendi; sıradaki işler beklemez
+		}
 		r.run(ctx, job)
 	}
 }
@@ -261,6 +298,8 @@ func (r *Runner) flushReports(ctx context.Context) {
 			r.journal[key].Reported = true
 			r.mu.Unlock()
 			r.save()
+		} else {
+			r.retrySoon()
 		}
 	}
 }
@@ -283,6 +322,8 @@ func (r *Runner) finish(ctx context.Context, job *protocol.Job, rep protocol.Job
 	r.setJournal(job, rep.Status, &rep, false)
 	if r.report(ctx, job.ID, rep) == nil {
 		r.setJournal(job, rep.Status, &rep, true)
+	} else {
+		r.retrySoon()
 	}
 	r.Log.Info("iş tamamlandı", "iş", job.ID, "tür", job.Kind, "durum", rep.Status)
 	if rep.Status == protocol.TargetSucceeded && job.RescanAfter && r.OnFinished != nil {
@@ -326,8 +367,19 @@ func (r *Runner) run(ctx context.Context, job *protocol.Job) {
 		spec.Command = strings.ReplaceAll(spec.Command, protocol.FilePlaceholder, file)
 	}
 
+	ask := job.Kind == protocol.JobInteractive
+	if deferrable(job) {
+		if err := r.promptInstall(ctx, job); errors.Is(err, errDeferred) {
+			return
+		} else if err != nil {
+			r.finish(ctx, job, protocol.JobStatusRequest{Status: protocol.TargetFailed, Error: err.Error()})
+			return
+		}
+		ask = false // yanıt alındı
+	}
+
 	r.setJournal(job, protocol.TargetRunning, nil, false)
-	if job.Kind == protocol.JobInteractive {
+	if ask {
 		if err := r.prompt(ctx, job); err != nil || ctx.Err() != nil || !r.now().Before(job.ExpiresAt) {
 			msg := "iş artık geçerli değil"
 			if err != nil {
@@ -338,10 +390,14 @@ func (r *Runner) run(ctx context.Context, job *protocol.Job) {
 		}
 		if job.Prompt.Operation != protocol.JobDeployPackage {
 			if job.Prompt.Operation == protocol.JobRestart {
-				// Sonuç komuttan önce yazılır; yoksa açılışta iş yeniden çalışıp döngüye girebilir.
-				r.setJournal(job, protocol.TargetSucceeded, &protocol.JobStatusRequest{Status: protocol.TargetSucceeded}, false)
-				// Hizmet durursa (kapanış) günlükteki sonuç açılışta bildirilir.
-				if err := restartAndWait(ctx, requestRestart, 3*time.Minute); ctx.Err() == nil {
+				// İstek komuttan önce yazılır: açılışta iş yinelenmez, sonuç açılış zamanıyla belirlenir.
+				at := r.setRestarting(job)
+				err := restartAndWait(ctx, requestRestart, 3*time.Minute)
+				switch {
+				case ctx.Err() != nil: // kapanış: sonuç açılışta belirlenir
+				case errors.Is(err, errRestartPending):
+					r.wakeAt(at.Add(restartLimit))
+				default:
 					r.finish(ctx, job, protocol.JobStatusRequest{Status: protocol.TargetFailed, Error: err.Error()})
 				}
 				return
@@ -377,7 +433,11 @@ func (r *Runner) run(ctx context.Context, job *protocol.Job) {
 // download, paketi indirir ve durumunu bildirir. İndirme başarısızsa sonucu bildirir; ajan
 // durduruluyorsa işi günlükten siler (iş sonraki açılışta sürdürülür). ok false ise iş bitmiştir.
 func (r *Runner) download(ctx context.Context, job *protocol.Job) (string, bool) {
-	r.setJournal(job, protocol.TargetDownloading, nil, false)
+	// Ertelenmiş kurulumun kalan hakları korunur.
+	resumed := r.deferred(job) != nil
+	if !resumed {
+		r.setJournal(job, protocol.TargetDownloading, nil, false)
+	}
 	_ = r.report(ctx, job.ID, protocol.JobStatusRequest{Status: protocol.TargetDownloading})
 	file, err := r.fetch(ctx, job)
 	if err == nil {
@@ -385,10 +445,12 @@ func (r *Runner) download(ctx context.Context, job *protocol.Job) (string, bool)
 	}
 	if ctx.Err() != nil {
 		// Ajan durduruluyor: iş sunucuda "indiriliyor" kalır ve sonraki açılışta sürdürülür.
-		r.mu.Lock()
-		delete(r.journal, journalKey(job))
-		r.mu.Unlock()
-		r.save()
+		if !resumed {
+			r.mu.Lock()
+			delete(r.journal, journalKey(job))
+			r.mu.Unlock()
+			r.save()
+		}
 		return "", false
 	}
 	r.finish(ctx, job, protocol.JobStatusRequest{Status: protocol.TargetFailed, Error: "indirme: " + err.Error()})

@@ -286,7 +286,11 @@ export function ActionDetailPage() {
                       </td>
                       <td>
                         <TargetStatusPill status={tg.status} />
-                        {tg.status === "downloading" && <small>{t("bundle.downloadHint")}</small>}
+                        {tg.status === "downloading" && (
+                          <small>
+                            {t(a.prompt?.deferrals ? "prompt.deferStatus" : "bundle.downloadHint")}
+                          </small>
+                        )}
                         {tg.status === "succeeded" &&
                           tg.exit_code === 3010 &&
                           a.kind === "deploy_package" && <small>{t("bundle.restartHint")}</small>}

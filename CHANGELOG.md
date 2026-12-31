@@ -3,7 +3,36 @@
 Bu projedeki tüm önemli değişiklikler bu dosyada belgelenir.
 Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) esas alınarak hazırlanmıştır ve proje [Anlamsal Sürümleme](https://semver.org/lang/tr/) kullanır.
 
-## [Yayımlanmamış]
+## [1.9.0] — 2026-12-31
+
+**Güncelleme sırası: önce sunucu, sonra ajanlar.** 1.9.0 ajanı 1.8.0 ve öncesi sunucuyla çalışmaz.
+
+### Eklendi
+
+- **Hedef makine tablosu:** Aksiyon penceresinde arama, sıralama ve hızlı filtreler (çevrimiçi, oturumu açık, yeniden başlatma bekleyen, son 24 saatte rapor veren); işletim sistemi, üretici, model, etiket, grup ve son rapora göre süzme. Filtreye uyan en çok 10.000 makine tek tıkla seçilir; paket platformuna uymayanlar seçilmez.
+- **Oturum kullanıcısı ve donanım bilgisi:** Ajan oturum açan kullanıcıyı, üreticiyi, modeli, seri numarasını ve son açılış zamanını bildirir. Yalnız son değer kurumun kendi sunucusunda saklanır. API: yeni makine filtreleri ve `/api/v1/machines/facets`.
+- **Kurulum ertelemesi:** Kullanıcı paket kurulumunu 0–5 kez, her seferinde 1–240 dakika erteleyebilir. Erteleme diğer işleri bekletmez; bilgisayar yeniden başlasa da kalan hak korunur. 1.9.0 Windows ajanı gerekir.
+- **BerAI:** Katalog 185'ten 401 göreve çıktı; 19 betik şablonu ve "bu komut ne yapar" açıklaması eklendi. Silen şablonlar ilk çalıştırmada yalnız listeler. Model ağırlıkları eğitilmedi; komutlar ve betikler çalıştırılarak doğrulanmadı.
+
+### Değişti
+
+- Aksiyon penceresi yenilendi: solda numaralı adım menüsü (dar ekranda yatay şerit), daha geniş alan, yeni kart ve özet görünümü.
+- Bağlantılardaki alt çizgiler kaldırıldı; metin içi bağlantılar renk ve kalınlıkla ayrılır.
+
+### Düzeltildi
+
+- Yeniden başlatma, bilgisayar gerçekten açılmadan başarılı bildirilmiyor; süren kapanış 30 dakika beklenir.
+- Ajan "çalışıyor" bildiriminin hemen ardından durursa ertelenebilir kurulum "çalışıyor" durumunda takılmıyor. Hizmet düzgün durduysa iş açılışta sürer; ani kapanmada başarısız bildirilir ve yeniden kurulmaz.
+- Sunucuya ulaşılamadığı için iletilemeyen iş sonuçları dakikada bir yeniden gönderilir.
+- Kalan geçerlilik süresi pencereye yetmeyen bilgilendirme gösterilmiyor.
+- BerAI, PowerShell yorum satırlarını değiştirici komut saymıyor; `gpresult` dosya çıktısını ve `Test-ComputerSecureChannel -Repair` komutunu değiştirici sayıyor.
+
+### English
+
+- **Upgrade the server first, then the agents;** a 1.9.0 agent does not work with a 1.8.0 or older server.
+- Added: target machine table with filters and select-all (up to 10,000), signed-in user and hardware details, deferrable installs (0–5 times, 1–240 minutes; needs a 1.9.0 Windows agent), and BerAI with 401 tasks, 19 script templates and command explanations. Commands and scripts were not verified by execution.
+- Changed: redesigned action window with a step menu; link underlines removed.
+- Fixed: restarts are reported successful only after the computer has restarted; deferrable installs no longer stay "running" if the agent stops right after reporting it; undelivered job results are resent every minute; notices without enough validity left are not shown; BerAI no longer treats PowerShell comments as changing commands.
 
 ## [1.8.0] — 2026-12-31
 

@@ -41,6 +41,14 @@ type HostInfo struct {
 	// Capabilities, ajanın desteklediği isteğe bağlı iş türleridir (ör. update_agent). Eski
 	// ajanlar alanı göndermez; sunucu onlara desteklemedikleri işi vermez.
 	Capabilities []string `json:"capabilities,omitempty"`
+	// LoggedInUser, oturum açan kullanıcıdır (Windows'ta ETKIALANI\kullanıcı). nil (alan yok)
+	// "bilinmiyor" demektir (eski ajan veya okunamadı); boş metin "kimse oturum açmamış" demektir.
+	LoggedInUser *string `json:"logged_in_user,omitempty"`
+	// Donanım bilgisi; okunamayan alanlar gönderilmez.
+	Manufacturer string     `json:"manufacturer,omitempty"`
+	Model        string     `json:"model,omitempty"`
+	SerialNumber string     `json:"serial_number,omitempty"`
+	LastBootAt   *time.Time `json:"last_boot_at,omitempty"`
 }
 
 // CapabilityUpdateAgent, ajanın kendini güncelleme işini (JobUpdateAgent) desteklediğini bildirir.

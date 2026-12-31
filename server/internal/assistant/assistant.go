@@ -53,6 +53,8 @@ var shellRules = map[string]string{
 	"cmd":        "Kabuk: CMD (.cmd dosyası). PowerShell cmdlet'i doğrudan yazılamaz ve wmic YOK; karşılığı yoksa powershell.exe -NoProfile -Command \"...\" kullan. for döngüsünde %%i yaz. Boşluklu yolları çift tırnağa al.\n",
 }
 
+const scriptRules = "Betik istendi: tek satır yerine kısa, çok satırlı betik yaz. Ayarları başta topla, hatayı yakala, sonucu ekrana yaz; başarıda çıkış kodu 0, hatada 1 olsun. SYSTEM hesabının profili kullanıcınınki değildir.\n"
+
 type Request struct {
 	Mode    string `json:"mode"`
 	Message string `json:"message"`
@@ -154,6 +156,9 @@ func (c *Client) Chat(ctx context.Context, r Request) (Reply, error) {
 		return Reply{Text: text}, nil
 	}
 	if !draft {
+		if text, ok := explain(r.Message, a, english); ok {
+			return text, nil
+		}
 		note, isNote := guides.exact(r.Message, a)
 		cmd, isCommand := catalog.exact(r.Message, a)
 		if isNote && !(isCommand && shellQuestion(a)) {
@@ -161,6 +166,9 @@ func (c *Client) Chat(ctx context.Context, r Request) (Reply, error) {
 		}
 		if isCommand {
 			return cmd.helpReply(a), nil
+		}
+		if h, near, ok := findScript(r.Message, a); ok && scriptWord.MatchString(a.text) {
+			return h.scriptHelp(a, near, english), nil
 		}
 		result, err := c.generate(ctx, r, "")
 		if err != nil && ctx.Err() == nil {
@@ -211,7 +219,7 @@ func review(shell string, reply Reply, issue string, english bool) Reply {
 	if issue != "" {
 		text += "\n" + pick(english, "⚠ Sözdizimi uyarısı: ", "⚠ Syntax warning: ") + issue + "."
 	}
-	reply.Text = text
+	reply.Text = text + "\n" + usageTip(reply.Draft.Code, english)
 	return reply
 }
 
@@ -227,9 +235,13 @@ func (c *Client) generate(ctx context.Context, r Request, issue string) (Reply, 
 
 	// Sabit bölüm başta kalır: yerel model onu önbellekten okur.
 	a := analyze(r.Message)
-	system := helpPrompt
+	system, predict := helpPrompt, 768
 	if r.Mode == "draft" {
 		system = draftPrompt + shellRules[r.Shell]
+		if scriptWord.MatchString(a.text) {
+			system += scriptRules
+			predict = 1024
+		}
 		if near := catalog.search(a, 0.3, 4); len(near) > 0 {
 			system += "BENZER KOMUTLAR:\n"
 			for _, h := range near {
@@ -252,7 +264,7 @@ func (c *Client) generate(ctx context.Context, r Request, issue string) (Reply, 
 	}
 	body, err := json.Marshal(map[string]any{
 		"model": model, "stream": false, "think": false, "format": replyFormat(r),
-		"options":  map[string]any{"num_ctx": 4096, "num_predict": 768, "temperature": 0, "seed": 17},
+		"options":  map[string]any{"num_ctx": 4096, "num_predict": predict, "temperature": 0, "seed": 17},
 		"messages": []map[string]string{{"role": "system", "content": system}, {"role": "user", "content": r.Message}},
 	})
 	if err != nil {

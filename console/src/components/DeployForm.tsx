@@ -45,7 +45,10 @@ export function DeployForm({
     scope !== "machines" ||
     preset !== "none" ||
     windows !== !!remediation;
-  useEffect(() => onMeta?.({ title: item.name, detail, dirty }), [onMeta, item.name, detail, dirty]);
+  useEffect(
+    () => onMeta?.({ title: item.name, detail, dirty, sending: busy }),
+    [onMeta, item.name, detail, dirty, busy],
+  );
 
   async function submit() {
     if (sending.current || busy || empty) return;

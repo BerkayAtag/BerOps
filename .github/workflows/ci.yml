@@ -89,6 +89,9 @@ jobs:
         env:
           BER_LIVE_INVENTORY: "1"
         run: go test -v -run 'TestLiveCollect' ./agent/internal/inventory/ && go test ./agent/... ./shared/...
+      - name: Asistan PowerShell sözdizimi
+        if: runner.os == 'Windows'
+        run: go test -v -run TestPowerShellSyntax ./server/internal/assistant
       - name: Envanter tanılama komutu
         run: go run ./agent/cmd/berops-agent inventory
 

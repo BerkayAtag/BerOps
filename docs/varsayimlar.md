@@ -1,5 +1,9 @@
 # Varsayımlar ve Kararlar
 
+1.9.0 — kurulum ertelemesi: Paket kurulumu bildiriminde 0–5 erteleme (her biri 1–240 dk) verilebilir. Geri sayım bitince veya haklar tükenince kurulum başlar; Alt+F4, oturum kapatma veya yardımcıyı sonlandırma kurulumu düşürmez. Geri sayımlar ve ertelemeler toplamı geçerlilik süresinden kısa olmalıdır; iş geç teslim edilirse sığmayan haklar düşer, geri sayıma da süre kalmadıysa iş başarısız olur. En uzun bekleme yaklaşık 26 saattir (5 × 240 dk erteleme ve 6 × 60 dk geri sayım). Kurulum ertelemesi makinenin iş kuyruğunu bekletmez; diğer işler yalnız geri sayım sürerken (her seferinde en çok 1 saat) bekler. Toplu paketin sonraki adımları kurulumun sonucunu bekler. Yeniden başlatma ertelemesi kuyruğu bekletmeye devam eder. Kalan hak ve erteleme zamanı ajan günlüğünde tutulur; bilgisayar yeniden başlasa da iş sürer ve haklar yenilenmez. Açılışta oturum yoksa geri sayım penceresiz işler. Erteleme sırasında hedef "indiriliyor" görünür. Kurulum başlarken ajan aniden kapanırsa yükleyicinin çalışıp çalışmadığı bilinemez: iş açılışta başarısız bildirilir, yeniden kurulmaz. Hizmet düzgün durdurulduysa ve kurulum başlamadıysa iş açılışta sürer. Bakım penceresi kuralı seçiliyse ve erteleme pencere kapandıktan sonra biterse kurulum sonraki pencereyi bekler. Eski ajanlar (1.8.0 ve öncesi) bu işi reddettiğinden sunucu ertelemeli gönderimi yalnız `defer_install` bildiren ajanlara kabul eder; hedeflerden biri uygun değilse gönderimin tamamı reddedilir. Katalogdan hızlı dağıtımda ve otomatik düzeltmede kullanıcı bildirimi yoktur.
+
+EN: Install notifications allow 0–5 deferrals of 1–240 minutes. The install starts when the countdown ends or deferrals run out; closing the window or signing out does not cancel it. Total waiting must fit the job validity. A deferred install does not block other jobs and survives a reboot without renewing deferrals. The target shows "downloading" while deferred. If the agent dies as the install starts, the job is reported failed and not reinstalled; after a clean service stop before the install, it resumes. Agents must report `defer_install` (newer than 1.8.0); otherwise the whole submission is rejected.
+
 1.8.0: BerAI model eğitimi olmadan, programa gömülü komut kataloğu (`server/internal/assistant/commands.json`) ve ürün rehberiyle yanıt verir. Soru bir kayıtla tam eşleşirse yanıt modele gitmeden üretilir; kısmi eşleşmede yakın kayıtlar modele bağlam olur. Kullanıcı metninden komuta yalnız dar bir izin listesinden geçen değerler (port, KB, makine, yol, hizmet gibi) girer. CMD karşılığı olmayan görev `powershell.exe -Command` ile sarmalanır; çift tırnak, yüzde veya satır sonu içeren komut sarmalanmaz. Değiştirici komut uyarıyla gösterilir, emin olunamayan komut değiştirici sayılır. Güvenlik ürününü kapatma, kimlik bilgisi toplama ve veri yok etme istekleri reddedilir. Bu süzgeç yardımcıdır; asıl koruma izinler, insan incelemesi ve dört göz onayıdır. Katalogda olmayan model yanıtı "doğrulanmadı" diye etiketlenir. Sunucu açılışta PostgreSQL'i 1–30 saniye aralıklarla en çok 15 dakika bekler; yanlış parola veya eksik veritabanı gibi kalıcı hatalarda hemen durur. Model ağırlıkları eğitilmedi; PowerShell komutları çalıştırılarak doğrulanmadı. Gönderim pencereleri en çok 5 tanedir; taslaklar saklanmaz, sayfa yenilenince kaybolur.
 
 EN: BerAI answers from an embedded command catalog and product guide, without fine-tuning. Exact matches bypass the model; partial matches ground it. Only allow-listed values enter commands. Changing commands carry a warning, and requests to disable security products, collect credentials or destroy data are refused. This filter is an aid; permissions, human review and approval remain the control. At startup the server waits up to 15 minutes for PostgreSQL and stops at once on permanent errors. Model weights were not trained and PowerShell commands were not verified by execution. Up to 5 send windows; drafts are not saved and are lost on reload.
@@ -239,3 +243,25 @@ Spesifikasyonda belirsiz kalan noktalar için yapılan varsayımlar burada tutul
 | 13.5 | macOS sistem güncellemesi | Apple Silicon'da kullanıcı kimliği istediği için otomatik gönderilmez. | `holdMacOS` |
 | 13.6 | Windows güncellemesi | Dosya Microsoft Update Kataloğu'ndan sunucuya indirilir; bulunamazsa makine Windows Update kullanır. | `msupdate.go` |
 | 13.7 | Menü | 21 sayfa 7 ana başlıkta toplandı; adresler değişmedi, eski yer imleri çalışır. | `navigation.ts` |
+
+## Makine listesi filtreleri (kullanıcı ve donanım bilgisi)
+
+| # | Konu | Varsayım / Karar | Etkilenen yer |
+|---|---|---|---|
+| F.1 | Kişisel veri | Oturum açan kullanıcı adı kişisel veridir. Yalnızca kurumun kendi sunucusunda (on-prem) saklanır, dış servise gönderilmez, yalnızca son değer tutulur (geçmiş yok). | migration 000017 |
+| F.2 | Bilinmiyor / kimse yok | `null`: eski ajan veya okunamadı; boş metin: oturum yok. Çevrimdışı makinede son bildirilen değer görünür. | `HostInfo.LoggedInUser` |
+| F.3 | Oturum seçimi | Windows'ta etkin konsol kullanıcısı, yoksa ilk etkin RDP oturumu; bağlantısı kesilmiş oturum sayılmaz. macOS'ta `/dev/console` sahibi. | `hostinfo` |
+| F.4 | Son açılış | Windows'ta çalışma süresinden hesaplanır; Hızlı Başlangıç açıkken kapatıp açma süreyi sıfırlamayabilir. | `readBootTime` |
+| F.5 | Sürüm sırası | Sunucu bilinmeyen alanı reddettiği için yeni ajan eski sunucuyla çalışmaz; önce sunucu güncellenir. | `decodeJSON` |
+
+## BerAI kurumsal görevler ve betik şablonları
+
+| # | Konu | Varsayım / Karar | Etkilenen yer |
+|---|---|---|---|
+| B.1 | Seçim | Hazır görev ve betikler modele sorulmadan, sabit kurallarla seçilir. "Betik" açıkça istenirse yakın eşleşme de kabul edilir ve yanıtta belirtilir. | `findScript` |
+| B.2 | Silen şablonlar | Dosya, profil ve yerel yönetici şablonları ilk çalıştırmada yalnız listeler; silme ayarı elle açılır. | `assistant/scripts` |
+| B.3 | Çıkış kodu | Komut aksiyonunda yalnız 0 başarılı olduğu için MSI şablonu 3010 ve 1641 kodunu günlüğe yazıp 0 döndürür. Denetim şablonları uyumsuzlukta 1 döner. | `msi-kur.ps1` |
+| B.4 | Günlük yeri | Şablonlar `%ProgramData%\\BerOps-Betik` klasörüne yazar; ajanın korunan veri dizinine dokunmaz. | `assistant/scripts` |
+| B.5 | Komut açıklama | "Bu komut ne yapar" yanıtı yerel sözlükten üretilir; komut çalıştırılmaz, yasak kalıplı komut açıklanmaz. | `explain.go` |
+| B.6 | Yeniden başlatma sonucu | Başarı yalnız bilgisayar istekten sonra açılmışsa yazılır. Windows kapanışı sürdürdüğünü bildirirse 30 dakika beklenir. | `jobs/restart.go` |
+| B.7 | Bilgilendirme süresi | Pencere en çok 15 dakika açık kalır; kalan geçerliliği 15,5 dakikadan az olan bildirim gösterilmez. | `protocol.NoticeLimit` |

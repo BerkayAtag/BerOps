@@ -49,6 +49,7 @@ func (s *Server) handleEnroll(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req, maxAgentBody) {
 		return
 	}
+	cleanHost(&req.Host, s.now())
 	if err := validHost(req.Host); err != nil {
 		writeError(w, http.StatusBadRequest, codeInvalidRequest, err.Error())
 		return
@@ -179,6 +180,7 @@ func (s *Server) handleHeartbeat(w http.ResponseWriter, r *http.Request) {
 	s.wake.drain(m.ID) // bu heartbeat, bekleyen uyandırmayı zaten karşılar
 	// Platform kayıttan sonra değişemez; heartbeat'teki değer yok sayılır.
 	req.Host.OSPlatform = m.OSPlatform
+	cleanHost(&req.Host, s.now())
 	if err := validHost(req.Host); err != nil {
 		writeError(w, http.StatusBadRequest, codeInvalidRequest, err.Error())
 		return

@@ -1,0 +1,112 @@
+.target-list {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.target-list > * {
+  min-width: 0;
+}
+
+.target-chips,
+.target-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.target-chip {
+  padding: 4px 12px;
+  border: 1px solid var(--ber-border);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.target-chip[aria-pressed="true"] {
+  border-color: currentcolor;
+  background: var(--ber-surface-2);
+  font-weight: 600;
+}
+
+.target-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.target-filters label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.target-filters select {
+  width: 100%;
+}
+
+/* Sekiz sütun pencereye sığsın diye hücre boşlukları genel tablodan dardır. */
+.target-list .table th,
+.target-list .table td {
+  padding: 9px 6px;
+  font-size: 0.85rem;
+  white-space: normal;
+}
+
+.target-state,
+.target-list .table td .strong {
+  white-space: nowrap;
+}
+
+.target-state::before {
+  content: "○ ";
+}
+
+.target-state.on::before {
+  content: "● ";
+}
+
+/* Dar pencerede satırlar karta dönüşür; başlıklar sıralama düğmeleri olarak kalır. */
+@container (max-width: 640px) {
+  .target-list .table,
+  .target-list .table thead,
+  .target-list .table tbody,
+  .target-list .table td {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+
+  .target-list .table thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .target-list .table tbody tr {
+    display: block;
+    margin-bottom: 8px;
+    border: 1px solid var(--ber-border);
+    border-radius: var(--ber-radius-sm);
+  }
+
+  .target-list .table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    border: 0;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .target-list .table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--ber-text-muted, inherit);
+    text-align: left;
+  }
+}

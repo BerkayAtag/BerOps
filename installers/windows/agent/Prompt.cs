@@ -36,8 +36,11 @@ internal static class Prompt {
             BackColor = red, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Bounds = new Rectangle(310,299,206,42) };
         now.Click += delegate { result = 10; form.Close(); };
         form.Controls.Add(now);
-        if (restart && left > 0) {
-            var defer = new Button { Text = string.Format(tr ? "{0} dk ertele ({1} hak)" : "Defer {0} min ({1} left)",minutes,left), Bounds = new Rectangle(22,299,260,42) };
+        if (!notice && left > 0) {
+            if (!restart) form.Controls.Add(new Label { ForeColor = SystemColors.GrayText, Bounds = new Rectangle(22,270,496,24),
+                Text = string.Format(tr ? "Ertelerseniz {0} dakika sonra yeniden sorulur." : "If you defer, you will be asked again in {0} minutes.",minutes) });
+            string deferText = restart ? (tr ? "{0} dk ertele ({1} hak)" : "Defer {0} min ({1} left)") : (tr ? "Ertele ({1} hak)" : "Defer ({1} left)");
+            var defer = new Button { Text = string.Format(deferText,minutes,left), Bounds = new Rectangle(22,299,260,42) };
             defer.Click += delegate { result = 11; form.Close(); };
             form.Controls.Add(defer);
         }

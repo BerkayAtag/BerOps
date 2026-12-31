@@ -9,7 +9,7 @@ import {
   type RefObject,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { ActionForm } from "./ActionForm";
 import { ActionWindowsContext, type CatalogDraft, type WindowMeta } from "./windowContext";
 import { DeployForm } from "./DeployForm";
@@ -17,7 +17,9 @@ import "./ActionWindows.css";
 
 const MAX_WINDOWS = 5;
 
-type Win = { id: number } & ({ query: string; catalog?: never } | { query?: never; catalog: CatalogDraft });
+type Win = { id: number; sent?: boolean } & (
+  { query: string; catalog?: never } | { query?: never; catalog: CatalogDraft }
+);
 
 const FOCUSABLE =
   'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
@@ -65,7 +67,9 @@ export function ActionWindows({ children }: { children: ReactNode }) {
           if (state.current.tokens.has(token)) return;
           state.current.tokens.add(token);
         }
-        const same = state.current.wins.find((x) => x.query === query && !state.current.meta[x.id]?.dirty);
+        const same = state.current.wins.find(
+          (x) => x.query === query && !state.current.meta[x.id]?.dirty && !x.sent,
+        );
         if (same) show(same.id);
         else add({ query });
       },
@@ -88,10 +92,17 @@ export function ActionWindows({ children }: { children: ReactNode }) {
   }, []);
 
   function close(id: number) {
+    if (state.current.meta[id]?.sending) return;
     if (state.current.meta[id]?.dirty && !window.confirm(t("window.discard"))) return;
     focusAfter.current = "opener";
     remove(id);
   }
+
+  const markSent = useCallback((id: number) => {
+    state.current.wins = state.current.wins.map((x) => (x.id === id ? { ...x, sent: true } : x));
+    setWins(state.current.wins);
+    setMeta((m) => (m[id] ? { ...m, [id]: { ...m[id], dirty: false, sending: false } } : m));
+  }, []);
 
   const minimize = useCallback((id: number) => {
     focusAfter.current = { dock: id };
@@ -101,7 +112,11 @@ export function ActionWindows({ children }: { children: ReactNode }) {
   const report = useCallback((id: number, next: WindowMeta) => {
     setMeta((m) => {
       const old = m[id];
-      return old && old.title === next.title && old.detail === next.detail && old.dirty === next.dirty
+      return old &&
+        old.title === next.title &&
+        old.detail === next.detail &&
+        old.dirty === next.dirty &&
+        old.sending === next.sending
         ? m
         : { ...m, [id]: next };
     });
@@ -152,6 +167,8 @@ export function ActionWindows({ children }: { children: ReactNode }) {
           minimize={minimize}
           close={close}
           remove={remove}
+          sending={!!meta[win.id]?.sending}
+          markSent={markSent}
         />
       ))}
       {docked.length > 0 && (
@@ -178,6 +195,7 @@ export function ActionWindows({ children }: { children: ReactNode }) {
                   type="button"
                   className="aw-icon"
                   aria-label={`${t("window.close")}: ${title}`}
+                  disabled={m?.sending}
                   onClick={() => close(win.id)}
                 >
                   ×
@@ -234,6 +252,8 @@ function Frame({
   minimize,
   close,
   remove,
+  sending,
+  markSent,
 }: {
   win: Win;
   title: string;
@@ -242,6 +262,8 @@ function Frame({
   minimize: (id: number) => void;
   close: (id: number) => void;
   remove: (id: number) => void;
+  sending: boolean;
+  markSent: (id: number) => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -253,6 +275,15 @@ function Frame({
   const onMeta = useCallback((m: WindowMeta) => report(id, m), [report, id]);
   const onEscape = useCallback(() => minimize(id), [minimize, id]);
   useModalKeys(ref, visible, onEscape);
+  // Gönderim yanıtı geldiğinde pencerenin güncel durumuna bakılır.
+  const live = useRef({ mounted: true, visible });
+  useEffect(() => {
+    live.current = { mounted: true, visible };
+    return () => {
+      live.current.mounted = false;
+    };
+  }, [visible]);
+  const [sentAction, setSentAction] = useState<string | null>(null);
 
   return (
     <div className="aw-layer" hidden={!visible}>
@@ -277,7 +308,13 @@ function Frame({
           >
             {max ? "❐" : "□"}
           </button>
-          <button type="button" className="aw-icon" aria-label={t("window.close")} onClick={() => close(id)}>
+          <button
+            type="button"
+            className="aw-icon"
+            aria-label={t("window.close")}
+            disabled={sending}
+            onClick={() => close(id)}
+          >
             ×
           </button>
         </header>
@@ -299,12 +336,28 @@ function Frame({
               <p role="status">{t("catalog.queued", { name: win.catalog.item.name, count: queued })}</p>
             )}
           </div>
+        ) : sentAction ? (
+          <div className="aw-body">
+            <p role="status">
+              {t("window.sent")}{" "}
+              <Link to={`/aksiyonlar/${sentAction}`} onClick={() => remove(id)}>
+                {t("window.viewSent")}
+              </Link>
+            </p>
+          </div>
         ) : (
           <ActionForm
             query={win.query}
             visible={visible}
             onMeta={onMeta}
             onDone={(actionId) => {
+              if (!live.current.mounted) return;
+              // Küçültülmüşse kullanıcı başka sayfadadır; yönlendirme yerine bağlantı gösterilir.
+              if (!live.current.visible) {
+                setSentAction(actionId);
+                markSent(id);
+                return;
+              }
               remove(id);
               void navigate(`/aksiyonlar/${actionId}`);
             }}

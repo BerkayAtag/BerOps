@@ -98,6 +98,12 @@ export interface MachineListItem extends Machine {
   vuln_count: number;
   kev_count: number;
   max_risk: number;
+  /** null: bilinmiyor, "": kimse oturum açmamış. */
+  logged_in_user?: string | null;
+  manufacturer?: string;
+  model?: string;
+  serial_number?: string;
+  last_boot_at?: string | null;
 }
 
 export interface Page<T> {
